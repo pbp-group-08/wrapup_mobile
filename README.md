@@ -1,14 +1,13 @@
 <div align="center">
 
-# WrapUp
+# WrapUp Mobile
 
-### Solusi Patungan Beli untuk UMKM yang Ingin Naik Kelas ke Kemasan Ramah Lingkungan
+### Aplikasi Flutter untuk Patungan Beli UMKM yang Ingin Naik Kelas ke Kemasan Ramah Lingkungan
 
-[![Status](https://img.shields.io/badge/status-active-brightgreen)](#deployment)
-[![Deployment](https://img.shields.io/badge/deployment-PWS-blue)](https://deandra-sulthan-wrapup.pws.cs.ui.ac.id)
+[![Flutter](https://img.shields.io/badge/built%20with-Flutter-02569B?logo=flutter&logoColor=white)](https://flutter.dev/)
+[![Web Service](https://img.shields.io/badge/web%20service-Django%20REST%20Framework-092E20?logo=django&logoColor=white)](#alur-integrasi-mobile-dan-web)
+[![Website](https://img.shields.io/badge/website-PWS-blue)](https://deandra-sulthan-wrapup.pws.cs.ui.ac.id)
 [![Figma](https://img.shields.io/badge/design-Figma-F24E1E?logo=figma&logoColor=white)](https://www.figma.com/design/EfUN84sRjbwXeiXRltKVze/WrapUp?m=auto&t=NMA61nJoOGDJYv7M-1)
-[![Public API](https://img.shields.io/badge/public%20API-wilayah.id-199900)](https://wilayah.id/)
-[![Mock API](https://img.shields.io/badge/mock%20API-Django-092E20?logo=django&logoColor=white)](https://deandra-sulthan-wrapup.pws.cs.ui.ac.id/mock-api/)
 
 </div>
 
@@ -17,16 +16,14 @@
 ## Daftar Isi
 
 - [Anggota Tim](#anggota-tim)
-- [Tentang WrapUp](#tentang-wrapup)
-- [Perbandingan dengan Solusi Lain](#perbandingan-dengan-solusi-lain)
+- [Tentang WrapUp Mobile](#tentang-wrapup-mobile)
 - [Modul Aplikasi](#modul-aplikasi)
-- [Public API & Mock API](#public-api--mock-api)
-- [Sumber Data Awal](#sumber-data-awal)
 - [Peran Pengguna](#peran-pengguna)
-- [Deployment](#deployment)
-- [Menjalankan Secara Lokal](#menjalankan-secara-lokal)
-- [AI Disclosure](#ai-disclosure)
+- [Alur Integrasi Mobile dan Web](#alur-integrasi-mobile-dan-web)
+- [Daftar Endpoint](#daftar-endpoint)
 - [Desain Figma](#desain-figma)
+- [Tautan APK](#tautan-apk)
+- [Video Promosi](#video-promosi)
 
 ---
 
@@ -42,7 +39,9 @@
 
 ---
 
-## Tentang WrapUp
+## Tentang WrapUp Mobile
+
+**WrapUp Mobile** adalah versi mobile dari situs web [WrapUp](https://deandra-sulthan-wrapup.pws.cs.ui.ac.id) yang dibangun di Proyek Tengah Semester. Aplikasi dibuat dengan Flutter dan memakai data yang sama dengan situs web: tidak ada data statis di dalam aplikasi, semuanya diambil dan dikirim lewat web service Django REST Framework (DRF) milik situs web tersebut.
 
 <details open>
 <summary><b>Untuk siapa aplikasi ini dibuat?</b></summary>
@@ -55,133 +54,49 @@ UMKM kecil seperti warung, katering rumahan, toko kue, atau pedagang online yang
 <summary><b>Masalah apa yang ingin diselesaikan?</b></summary>
 <br>
 
-Pemasok kemasan ramah lingkungan (kertas daur ulang, serat mendong, pandan, bambu, dan sejenisnya) umumnya menetapkan minimum order dalam jumlah besar, misalnya 1000 pcs. Satu UMKM kecil biasanya hanya butuh dalam jumlah yang jauh lebih sedikit, sehingga tidak pernah bisa memenuhi syarat itu dan akhirnya kembali memakai kemasan plastik sekali pakai.
+Pemasok kemasan ramah lingkungan (kertas daur ulang, serat mendong, pandan, bambu, dan sejenisnya) umumnya menetapkan minimum order (MOQ) dalam jumlah besar, misalnya 1000 pcs. Satu UMKM kecil biasanya hanya butuh dalam jumlah yang jauh lebih sedikit, sehingga tidak pernah bisa memenuhi syarat itu dan akhirnya kembali memakai kemasan plastik sekali pakai.
 </details>
 
 <details open>
 <summary><b>Bagaimana WrapUp menyelesaikannya?</b></summary>
 <br>
 
-WrapUp menyediakan fitur **patungan pembelian**, tempat UMKM di wilayah yang sama menggabungkan kebutuhan mereka untuk bersama-sama mencapai minimum order pemasok. Sistem melacak komitmen tiap peserta secara otomatis, menghitung progres kampanye, dan mengubah status kampanye menjadi terkunci ketika target tercapai atau gagal ketika batas waktu terlewati.
+WrapUp menyediakan fitur **patungan pembelian**, tempat UMKM menggabungkan kebutuhan mereka untuk bersama-sama mencapai MOQ pemasok. Target kampanye patungan selalu sama dengan MOQ produk. Sistem melacak komitmen tiap peserta, menghitung progres, lalu mengubah status kampanye menjadi terkunci ketika target tercapai atau gagal ketika batas waktu terlewati.
 
-Di luar fitur inti ini, WrapUp juga menyediakan:
-- Katalog produk kemasan
-- Profil dan verifikasi pemasok
-- Sistem ulasan
-- Papan kebutuhan bagi UMKM yang produknya belum tersedia di katalog
+Dengan aplikasi mobile, UMKM bisa memantau dan bergabung ke kampanye kapan saja dari ponsel, tanpa harus membuka situs web.
 </details>
-
-<details open>
-<summary><b>Apa yang membuat aplikasi ini berbeda?</b></summary>
-<br>
-
-WrapUp bukan sekadar direktori atau marketplace kemasan. Nilai utamanya ada pada penghapusan beban koordinasi manual: patungan informal lewat grup WhatsApp biasanya berhenti karena selalu ada satu orang yang kerepotan menagih dan melacak siapa sudah membayar. WrapUp mengambil alih peran itu, sehingga UMKM cukup fokus pada komitmen jumlah pesanan.
-</details>
-
----
-
-## Perbandingan dengan Solusi Lain
-
-| Fitur / Aspek | Patungan Konvensional | E-commerce Biasa | **WrapUp** |
-|---|---|---|---|
-| **Penyelesaian MOQ** | Mengandalkan inisiatif manual, sering gagal di tengah jalan | Tidak ada (umumnya jual satuan atau grosir dengan MOQ tinggi per toko) | Fitur **Patungan Beli** otomatis menggabungkan pesanan lintas UMKM hingga mencapai target |
-| **Pelacakan & Penagihan** | Manual oleh satu orang koordinator, rawan salah dan konflik | Tidak ada fitur patungan | **Otomatis** melacak komitmen peserta, progres, dan status kampanye (terkunci / gagal) |
-| **Fokus Produk** | Tidak spesifik, tergantung inisiatif masing-masing | Umum, mencakup berbagai jenis kemasan termasuk yang tidak ramah lingkungan | Khusus kemasan ramah lingkungan (kertas daur ulang, mendong, pandan, bambu, dan sejenisnya) |
-| **Papan Kebutuhan** | Tidak ada wadah khusus | Hanya bisa cari produk yang sudah ada | Menyediakan **Papan Kebutuhan** untuk permintaan kemasan yang belum ada di katalog |
 
 ---
 
 ## Modul Aplikasi
 
-| Modul | Deskripsi | PIC |
+Setiap anggota mengerjakan satu modul, melanjutkan modul yang sama dengan Proyek Tengah Semester. Satu modul mencakup endpoint DRF di proyek situs web Django dan halaman-halaman Flutter yang terhubung ke endpoint tersebut.
+
+| Modul | Fitur di aplikasi mobile | PIC |
 |---|---|---|
-| **Katalog Produk Kemasan** | Pemasok mendaftarkan, mengubah, dan menghapus produk kemasan beserta harga, material, dan minimum order. Pengguna dapat mencari produk dan menyaring katalog berdasarkan material serta sifat food grade yang diambil dari mock API. | Davin |
-| **Patungan Beli** | UMKM membuat kampanye patungan untuk satu produk dengan target jumlah dan batas waktu tertentu. UMKM lain bergabung dengan komitmen jumlah masing-masing tanpa reload halaman. Sistem menghitung progres secara otomatis dan mengubah status kampanye menjadi terkunci bila target tercapai, atau gagal bila melewati batas waktu. Daftar kampanye dapat disaring berdasarkan status, produk, material dan food grade (dari mock API), serta kampanye milik sendiri. Hanya akun UMKM yang dapat membuat dan bergabung ke kampanye; seluruh operasi buat, ubah, hapus, gabung, dan batal berjalan tanpa reload halaman (HTMX). Akses dibatasi decorator kepemilikan (403 dengan pesan jelas) dan rate limiting pada endpoint gabung dan buat kampanye. | Kemas |
-| **Autentikasi dan Profil Pemasok** | Registrasi (UMKM atau Supplier), login, dan logout. Supplier membuat dan mengelola profil usaha (nama, deskripsi, provinsi, kota, alamat). Status verifikasi ditetapkan oleh admin. Daftar pemasok dapat dicari dan disaring berdasarkan lokasi dan status verifikasi. | Dean |
-| **Review dan Rating Pemasok** | Pengguna yang login dapat memberi ulasan dan rating untuk pemasok, serta mengubah dan menghapus ulasannya sendiri tanpa reload halaman. | Baby |
-| **Papan Kebutuhan UMKM** | UMKM memposting kebutuhan kemasan yang belum tersedia di katalog, mencakup jenis, jumlah, dan wilayah (provinsi dan kota dari wilayah.id). Penulis dapat mengubah, menghapus, dan menandai kebutuhan sebagai terpenuhi. | Rania |
+| **Autentikasi dan Profil Pemasok** | Registrasi (UMKM atau Supplier), login, dan logout. Supplier membuat dan mengelola profil usaha. Daftar pemasok dapat dicari dan disaring berdasarkan lokasi dan status verifikasi. | Dean |
+| **Katalog Produk Kemasan** | Menampilkan daftar dan detail produk kemasan beserta harga, material, dan MOQ. Supplier menambah, mengubah, dan menghapus produk. Katalog dapat dicari dan disaring berdasarkan material. | Davin |
+| **Patungan Beli** | Menampilkan daftar kampanye patungan beserta progres dan statusnya (terbuka, terkunci, gagal). UMKM membuat kampanye dengan komitmen jumlah sendiri, bergabung ke kampanye lain, mengubah deadline, dan membatalkan komitmen. Daftar dapat disaring berdasarkan status dan kampanye milik sendiri. | Kemas |
+| **Review dan Rating Pemasok** | Pengguna yang login memberi ulasan dan rating untuk pemasok, serta mengubah dan menghapus ulasannya sendiri. | Baby |
+| **Papan Kebutuhan UMKM** | UMKM memposting kebutuhan kemasan yang belum tersedia di katalog (jenis, jumlah, wilayah), lalu mengubah, menghapus, dan menandainya sebagai terpenuhi. | Rania |
 
----
-
-## Public API & Mock API
-
-Aplikasi ini menggunakan satu Public API dan satu mock API, karena tidak ditemukan Public API yang menyediakan data harga dan sifat material kemasan ramah lingkungan secara spesifik.
-
-### Public API — wilayah.id
-Menyediakan data wilayah administratif Indonesia (provinsi dan kabupaten/kota) berdasarkan Kepmendagri. Digunakan di modul Papan Kebutuhan untuk dropdown provinsi dan kota pada form, serta filter provinsi pada daftar kebutuhan.
-
-```
-GET https://wilayah.id/api/provinces.json
-GET https://wilayah.id/api/regencies/<kode_provinsi>.json
-```
-
-Diakses dari server dengan `timeout=5`, lalu diteruskan ke frontend lewat `GET /needs/api/provinces/` dan `GET /needs/api/cities/<kode_provinsi>/`.
-Dokumentasi: [wilayah.id](https://wilayah.id/)
-
-### Mock API — app `mockapi` (satu project dengan WrapUp)
-Menyediakan data harga dan katalog material kemasan yang tidak tersedia di Public API mana pun. Berupa app Django `mockapi` di project ini, bukan deployment terpisah.
-
-```
-GET /mock-api/
-GET /mock-api/materials/
-GET /mock-api/materials/<id>/
-```
-
-Filter yang didukung untuk `/mock-api/materials/`:
-
-```
-food_grade
-water_resistant
-name
-biodegradable_level
-price_max
-```
-
-Base URL: [deandra-sulthan-wrapup.pws.cs.ui.ac.id/mock-api/](https://deandra-sulthan-wrapup.pws.cs.ui.ac.id/mock-api/)
-
-**Aturan akses:** modul lain **wajib** mengambil data material lewat HTTP request (`requests.get`) melalui helper `wrapup/materials_client.py` (`fetch_materials()` dan `fetch_material()`), **bukan** lewat `import mockapi.models` atau query ORM langsung. Alamat server dibaca dari environment variable `MOCKAPI_BASE_URL` (di PWS diisi dengan domain WrapUp sendiri).
-
-**Mitigasi jika API eksternal gagal:** semua pemanggilan memakai `timeout=5`. Hasil yang berhasil disimpan di cache Django, dan jika request gagal, helper mengembalikan data cache terakhir. Jika cache juga kosong, helper mengembalikan list kosong dan mencatat warning, sehingga halaman tidak error 500.
-
----
-
-## Sumber Data Awal
-
-Data awal disimpan sebagai fixture di setiap app (`<app>/fixtures/initial_data.json`). Seluruh data adalah **data sintetis buatan tim** untuk keperluan demo, dengan total **86 data**. PWS tidak menjalankan baris `release` di `Procfile`, sehingga fixture dimuat manual satu kali lewat terminal PWS dengan `python manage.py loaddata <app>/fixtures/initial_data.json`. Database terpisah dari kode, jadi deploy berikutnya tidak menghapus data.
-
-| Data | Jumlah | Fixture |
-|---|---|---|
-| Material kemasan (mock API) | 24 | `mockapi` |
-| Produk katalog | 10 | `catalog` |
-| Kampanye patungan | 8 | `groupbuy` |
-| Komitmen patungan | 14 | `groupbuy` |
-| Ulasan pemasok | 11 | `reviews` |
-| Kebutuhan kemasan | 10 | `needs` |
-| Akun pengguna | 7 | `accounts`, `reviews` |
-| Profil pemasok | 2 | `suppliers` |
-
-Data provinsi dan kota tidak disimpan di database, melainkan diambil langsung dari wilayah.id.
+> Daftar fitur di atas adalah target aplikasi dan akan diperbarui seiring implementasi.
 
 ---
 
 ## Peran Pengguna
 
-Aplikasi ini memiliki tiga peran utama, yaitu **UMKM, Supplier, dan Admin**, serta **Guest** sebagai pengguna yang belum melakukan autentikasi.
-
-> Target utama aplikasi adalah **UMKM yang ingin menggunakan kemasan ramah lingkungan tetapi menghadapi kendala harga dan Minimum Order Quantity (MOQ)**. Aplikasi mengatasi masalah tersebut dengan menggabungkan kebutuhan beberapa UMKM melalui mekanisme **collective buying**, sehingga UMKM dapat memenuhi MOQ supplier dan memperoleh kemasan ramah lingkungan dengan harga yang lebih kompetitif.
+Aplikasi memiliki dua peran yang dipakai di aplikasi mobile, yaitu **UMKM** dan **Supplier**, serta **Guest** sebagai pengguna yang belum login. **Admin** mengelola platform lewat situs web (Django admin) dan tidak memiliki antarmuka di aplikasi mobile.
 
 <details>
-<summary><b>UMKM — Target User Utama</b></summary>
+<summary><b>UMKM, target pengguna utama</b></summary>
 <br>
 
-UMKM merupakan target pengguna utama aplikasi, khususnya usaha kecil seperti warung makan, kedai minuman, bakery, catering, dan usaha kuliner lainnya yang membutuhkan kemasan untuk kegiatan operasional. UMKM seringkali membutuhkan kemasan dalam jumlah yang relatif kecil, sementara supplier menetapkan Minimum Order Quantity (MOQ) yang cukup tinggi. Hal ini dapat menjadi salah satu hambatan bagi UMKM untuk beralih ke kemasan yang lebih ramah lingkungan.
-
-Melalui aplikasi ini, UMKM dapat:
+UMKM adalah usaha kecil seperti warung makan, kedai minuman, bakery, dan katering yang butuh kemasan dalam jumlah kecil. UMKM dapat:
 - Melihat dan mencari katalog kemasan ramah lingkungan
-- Melihat informasi dan profil supplier
-- Membuat kebutuhan kemasan sesuai jumlah yang diperlukan
-- Membuat / bergabung dalam **collective buying** dengan UMKM lain
-- Melihat progress pemenuhan MOQ
+- Melihat profil supplier
+- Memposting kebutuhan kemasan di Papan Kebutuhan
+- Membuat atau bergabung ke kampanye patungan dan memantau progres pemenuhan MOQ
 - Memberi ulasan dan rating untuk supplier
 </details>
 
@@ -189,43 +104,53 @@ Melalui aplikasi ini, UMKM dapat:
 <summary><b>Supplier</b></summary>
 <br>
 
-Supplier merupakan produsen atau distributor yang menyediakan kemasan ramah lingkungan, seperti kemasan berbahan bambu, kertas, serat alam, maupun material berkelanjutan lainnya. Supplier dapat memanfaatkan aplikasi untuk memperoleh permintaan dalam jumlah yang lebih besar melalui penggabungan kebutuhan beberapa UMKM.
-
-Supplier dapat:
+Supplier adalah produsen atau distributor kemasan ramah lingkungan. Supplier dapat:
 - Membuat dan mengelola profil usaha
-- Menambahkan dan mengelola produk kemasan
-- Menentukan harga dan Minimum Order Quantity (MOQ)
-- Melihat kebutuhan dan collective buying yang sedang berlangsung (hanya UMKM yang dapat membuat atau bergabung ke kampanye patungan)
-- Memperbarui informasi produk
-- Menerima review dan rating dari UMKM
-</details>
-
-<details>
-<summary><b>Admin</b></summary>
-<br>
-
-Admin merupakan pihak yang bertanggung jawab terhadap pengelolaan dan validitas platform.
-
-Admin mengelola platform melalui Django admin (`/admin/`). Admin mampu:
-- Mengelola data pengguna
-- Memverifikasi supplier
-- Mengelola data produk dan katalog
-- Mengelola collective buying
-- Memastikan informasi yang tersedia pada platform tetap valid dan terpercaya
+- Menambah dan mengelola produk beserta harga dan MOQ
+- Melihat kebutuhan dan kampanye patungan yang sedang berlangsung (hanya UMKM yang dapat membuat atau bergabung ke kampanye)
+- Menerima ulasan dan rating dari UMKM
 </details>
 
 <details>
 <summary><b>Guest</b></summary>
 <br>
 
-Guest merupakan pengunjung yang belum melakukan login atau registrasi. Guest dapat mengakses informasi umum sebagai tahap awal sebelum menjadi pengguna terdaftar. Guest harus melakukan **registrasi dan login** untuk melakukan aktivitas seperti membuat kebutuhan, membuat atau bergabung dalam collective buying, serta memberikan review.
-
-Guest dapat:
-- Melihat katalog kemasan
-- Melihat informasi supplier yang telah diverifikasi
-- Melihat collective buying yang tersedia
-- Melihat papan kebutuhan dan ulasan supplier
+Guest adalah pengunjung yang belum login. Guest dapat melihat katalog, profil supplier yang telah diverifikasi, kampanye patungan, Papan Kebutuhan, dan ulasan. Untuk membuat kebutuhan, membuat atau bergabung ke kampanye, dan memberi ulasan, pengguna harus registrasi dan login.
 </details>
+
+---
+
+## Alur Integrasi Mobile dan Web
+
+Data aplikasi tidak disimpan di aplikasi mobile. Seluruh data berada di database situs web WrapUp (PWS) dan diakses lewat web service Django REST Framework.
+
+```
+┌────────────────┐   HTTP + JSON   ┌──────────────────────────┐        ┌───────────────┐
+│  Flutter app   │ ──────────────▶ │ Django REST Framework    │ ─────▶ │  Database     │
+│  (wrapup_mobile)│ ◀────────────── │ (proyek web WrapUp, PWS) │ ◀───── │  (PostgreSQL) │
+└────────────────┘                 └──────────────────────────┘        └───────────────┘
+```
+
+1. **Pengguna berinteraksi** dengan widget di aplikasi Flutter, misalnya membuka daftar kampanye atau menekan tombol gabung.
+2. **Flutter memanggil endpoint** DRF di PWS lewat HTTP secara asinkron (`async`/`await`). Permintaan yang butuh login membawa kredensial sesi pengguna.
+3. **Django REST Framework** memvalidasi permintaan, menerapkan aturan bisnis yang sama dengan situs web (misalnya target kampanye adalah MOQ dan komitmen tidak boleh melebihi sisa kuota), lalu membaca atau menulis data lewat serializer dan view/viewset.
+4. **Respons JSON** dikembalikan ke Flutter. Aplikasi mengubahnya menjadi model Dart, lalu menampilkannya di widget. Jika permintaan ditolak, aplikasi menampilkan pesan kesalahan dari respons (misalnya `409` untuk aturan yang dilanggar).
+5. **Satu sumber data.** Data yang dibuat di aplikasi mobile langsung terlihat di situs web, dan sebaliknya, karena keduanya memakai database dan aturan bisnis yang sama.
+
+---
+
+## Daftar Endpoint
+
+> **Rancangan awal, akan diperbarui setelah endpoint DRF selesai dan berjalan di PWS.**
+> Base URL: `https://deandra-sulthan-wrapup.pws.cs.ui.ac.id`
+
+| Modul | Endpoint | Keterangan | Status |
+|---|---|---|---|
+| Autentikasi dan Profil Pemasok | _akan diisi_ | Registrasi, login, logout, profil dan daftar supplier | Belum |
+| Katalog Produk | _akan diisi_ | Daftar, detail, tambah, ubah, hapus produk | Belum |
+| Patungan Beli | _akan diisi_ | Daftar dan detail kampanye, buat, ubah deadline, gabung, batal komitmen | Belum |
+| Review dan Rating | _akan diisi_ | Daftar, tambah, ubah, hapus ulasan | Belum |
+| Papan Kebutuhan | _akan diisi_ | Daftar, tambah, ubah, hapus, tandai terpenuhi | Belum |
 
 ---
 
@@ -236,6 +161,18 @@ Guest dapat:
 [![Figma Design](https://img.shields.io/badge/Lihat_Desain-Figma-F24E1E?style=for-the-badge&logo=figma&logoColor=white)](https://www.figma.com/design/EfUN84sRjbwXeiXRltKVze/WrapUp?m=auto&t=NMA61nJoOGDJYv7M-1)
 
 </div>
+
+---
+
+## Tautan APK
+
+_Akan ditambahkan setelah APK dirilis (GitHub Release dan Bitrise)._
+
+---
+
+## Video Promosi
+
+_Akan ditambahkan (bonus)._
 
 ---
 
