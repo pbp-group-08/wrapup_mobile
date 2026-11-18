@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Dibutuhkan APK release untuk memanggil web service Django. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <application
-        android:label="wrapup_mobile"
+        android:label="WrapUp"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
