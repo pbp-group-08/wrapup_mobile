@@ -141,16 +141,31 @@ Data aplikasi tidak disimpan di aplikasi mobile. Seluruh data berada di database
 
 ## Daftar Endpoint
 
-> **Rancangan awal, akan diperbarui setelah endpoint DRF selesai dan berjalan di PWS.**
 > Base URL: `https://deandra-sulthan-wrapup.pws.cs.ui.ac.id`
+>
+> Semua endpoint mengikuti standar API bersama di `wrapup/api.py` (repo web): login memakai session Django (cookie), balasan sukses berisi objek atau `{"results": [...]}`, balasan gagal berbentuk `{"error": "..."}` atau `{"errors": {...}}` untuk validasi (400). Endpoint bertanda 🔒 butuh login.
+
+### Patungan Beli
+
+| Metode | Endpoint | Keterangan |
+|---|---|---|
+| GET | `/groupbuy/api/campaigns/` | Daftar kampanye beserta progres dan status |
+| GET | `/groupbuy/api/campaigns/<id>/` | Detail kampanye beserta daftar peserta |
+| POST 🔒 | `/groupbuy/api/campaigns/create/` | Buat kampanye (`product`, `my_qty`, `deadline`), khusus UMKM |
+| POST 🔒 | `/groupbuy/api/campaigns/<id>/update/` | Ubah deadline kampanye milik sendiri |
+| POST 🔒 | `/groupbuy/api/campaigns/<id>/delete/` | Hapus kampanye milik sendiri |
+| POST 🔒 | `/groupbuy/api/campaigns/<id>/join/` | Gabung ke kampanye (`qty`), khusus UMKM |
+| POST 🔒 | `/groupbuy/api/commitments/<id>/cancel/` | Batalkan komitmen sendiri |
+| GET 🔒 | `/groupbuy/api/supplier/campaigns/` | Kampanye untuk produk milik supplier yang login |
+
+### Modul lain
 
 | Modul | Endpoint | Keterangan | Status |
 |---|---|---|---|
-| Autentikasi dan Profil Pemasok | _akan diisi_ | Registrasi, login, logout, profil dan daftar supplier | Belum |
-| Katalog Produk | _akan diisi_ | Daftar, detail, tambah, ubah, hapus produk | Belum |
-| Patungan Beli | _akan diisi_ | Daftar dan detail kampanye, buat, ubah deadline, gabung, batal komitmen | Belum |
-| Review dan Rating | _akan diisi_ | Daftar, tambah, ubah, hapus ulasan | Belum |
-| Papan Kebutuhan | _akan diisi_ | Daftar, tambah, ubah, hapus, tandai terpenuhi | Belum |
+| Autentikasi dan Profil Pemasok | _akan diisi_ | Registrasi, login, logout, profil dan daftar supplier | Dikerjakan |
+| Katalog Produk | _akan diisi_ | Daftar, detail, tambah, ubah, hapus produk | Dikerjakan |
+| Review dan Rating | _akan diisi_ | Daftar, tambah, ubah, hapus ulasan | Dikerjakan |
+| Papan Kebutuhan | _akan diisi_ | Daftar, tambah, ubah, hapus, tandai terpenuhi | Dikerjakan |
 
 ---
 
