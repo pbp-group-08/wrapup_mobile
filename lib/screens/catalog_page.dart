@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../widgets/app_drawer.dart';
-
 class CatalogPage extends StatelessWidget {
   const CatalogPage({super.key});
 
@@ -41,7 +39,6 @@ class CatalogPage extends StatelessWidget {
         backgroundColor: Colors.blue,
         foregroundColor: Colors.white,
       ),
-      drawer: const AppDrawer(),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
