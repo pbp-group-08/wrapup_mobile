@@ -1,30 +1,50 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:wrapup_mobile/main.dart';
+import 'package:wrapup_mobile/models/campaign.dart';
+import 'package:wrapup_mobile/screens/groupbuy_page.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  final sample = {
+    'id': 1,
+    'product': 3,
+    'product_name': 'Box Kertas Daur Ulang',
+    'supplier_name': 'Eco Pack',
+    'target_qty': 500,
+    'unit_price': '1500.00',
+    'committed_qty': 200,
+    'progress_percent': 40,
+    'status': 'OPEN',
+    'deadline': '2026-12-01T10:00:00+07:00',
+    'creator': 'umkm1',
+    'created_at': '2026-11-10T09:00:00+07:00',
+  };
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  test('Campaign.fromJson membaca balasan API groupbuy', () {
+    final c = Campaign.fromJson(sample);
+    expect(c.productName, 'Box Kertas Daur Ulang');
+    expect(c.unitPrice, '1500.00');
+    expect(c.remainingQty, 300);
+    expect(c.statusLabel, 'Terbuka');
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+  testWidgets('Beranda tampil dan drawer berisi Patungan Beli', (tester) async {
+    await tester.pumpWidget(const WrapUpApp());
+    expect(find.text('WrapUp'), findsWidgets);
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    await tester.tap(find.byTooltip('Open navigation menu'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: find.byType(Drawer), matching: find.text('Patungan Beli')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Kartu kampanye menampilkan progres dan status', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: CampaignCard(campaign: Campaign.fromJson(sample))),
+    ));
+    expect(find.text('200 / 500 pcs (40%)'), findsOneWidget);
+    expect(find.text('Terbuka'), findsOneWidget);
   });
 }
