@@ -1,9 +1,15 @@
-import 'package:flutter/material.dart';
+import 'dart:convert';
 
+import 'package:flutter/material.dart';
+import 'package:pbp_django_auth/pbp_django_auth.dart';
+import 'package:provider/provider.dart';
+
+import '../config.dart';
 import '../theme.dart';
 import '../widgets/app_drawer.dart';
+import 'home_page.dart';
 
-/// Halaman autentikasi pengguna (Login & Registrasi UMKM / Supplier).
+// login and registration screen for umkm and supplier users
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
 
@@ -18,6 +24,7 @@ class _LoginPageState extends State<LoginPage> {
 
   bool _obscurePassword = true;
   bool _isRegisterMode = false;
+  bool _isLoading = false;
   String _selectedRole = 'UMKM';
 
   @override
@@ -27,26 +34,133 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
-  void _handleSubmit() {
-    if (!_formKey.currentState!.validate()) return;
-
-    final username = _usernameController.text.trim();
-    final message = _isRegisterMode
-        ? 'Simulasi registrasi berhasil untuk "$username" ($_selectedRole).'
-        : 'Simulasi login berhasil sebagai "$username".';
-
+  void _showSnackBar(String message, {required bool isError}) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor: WrapUpColors.green,
+        backgroundColor: isError ? Colors.red.shade700 : WrapUpColors.green,
         behavior: SnackBarBehavior.floating,
       ),
     );
   }
 
+  String _extractErrorMessage(dynamic response) {
+    if (response is Map) {
+      if (response['error'] != null) {
+        return response['error'].toString();
+      }
+      final errors = response['errors'];
+      if (errors is Map && errors.isNotEmpty) {
+        final messages = <String>[];
+        for (final entry in errors.entries) {
+          final value = entry.value;
+          if (value is List && value.isNotEmpty) {
+            messages.add(value.first.toString());
+          } else if (value != null) {
+            messages.add(value.toString());
+          }
+        }
+        if (messages.isNotEmpty) {
+          return messages.join('\n');
+        }
+      }
+    }
+    return 'Terjadi kesalahan. Silakan coba lagi.';
+  }
+
+  Future<void> _handleSubmit() async {
+    if (_isLoading || !_formKey.currentState!.validate()) return;
+
+    final request = context.read<CookieRequest>();
+    final username = _usernameController.text.trim();
+    final password = _passwordController.text;
+
+    setState(() => _isLoading = true);
+
+    try {
+      dynamic response;
+      if (_isRegisterMode) {
+        response = await request.postJson(
+          apiUrl('/auth/api/register/'),
+          jsonEncode({
+            'username': username,
+            'password': password,
+            'role': _selectedRole,
+          }),
+        );
+
+        if (response is Map && response['status'] == true) {
+          // log in right after registration to persist active session
+          response = await request.login(
+            apiUrl('/auth/api/login/'),
+            {'username': username, 'password': password},
+          );
+        } else {
+          if (!mounted) return;
+          _showSnackBar(_extractErrorMessage(response), isError: true);
+          return;
+        }
+      } else {
+        response = await request.login(
+          apiUrl('/auth/api/login/'),
+          {'username': username, 'password': password},
+        );
+      }
+
+      if (!mounted) return;
+
+      if (request.loggedIn) {
+        final loggedUsername =
+            request.jsonData['username']?.toString() ?? username;
+        _showSnackBar(
+          _isRegisterMode
+              ? 'Registrasi berhasil! Selamat datang, $loggedUsername.'
+              : 'Berhasil masuk sebagai $loggedUsername.',
+          isError: false,
+        );
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const HomePage()),
+        );
+      } else {
+        _showSnackBar(_extractErrorMessage(response), isError: true);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      _showSnackBar('Gagal terhubung ke server: $e', isError: true);
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  Future<void> _handleLogout() async {
+    if (_isLoading) return;
+    final request = context.read<CookieRequest>();
+
+    setState(() => _isLoading = true);
+
+    try {
+      await request.logout(apiUrl('/auth/api/logout/'));
+      if (!mounted) return;
+      _showSnackBar('Berhasil keluar dari akun.', isError: false);
+    } catch (e) {
+      if (!mounted) return;
+      _showSnackBar('Gagal keluar: $e', isError: true);
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final request = context.read<CookieRequest>();
+    final activeUsername = request.jsonData['username']?.toString();
+    final activeRole = request.jsonData['role']?.toString();
 
     return Scaffold(
       appBar: AppBar(
@@ -62,6 +176,50 @@ class _LoginPageState extends State<LoginPage> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (request.loggedIn) ...[
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.verified_user_outlined,
+                            color: WrapUpColors.green,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  activeUsername != null &&
+                                          activeUsername.isNotEmpty
+                                      ? 'Masuk sebagai $activeUsername'
+                                      : 'Sesi aktif terdeteksi',
+                                  style: textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    color: WrapUpColors.navy,
+                                  ),
+                                ),
+                                if (activeRole != null && activeRole.isNotEmpty)
+                                  Text(
+                                    'Peran: $activeRole',
+                                    style: textTheme.bodySmall,
+                                  ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          OutlinedButton(
+                            onPressed: _isLoading ? null : _handleLogout,
+                            child: const Text('Keluar'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
                 Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
@@ -108,6 +266,7 @@ class _LoginPageState extends State<LoginPage> {
                           const SizedBox(height: 16),
                           TextFormField(
                             controller: _usernameController,
+                            enabled: !_isLoading,
                             decoration: const InputDecoration(
                               labelText: 'Username',
                               hintText: 'Masukkan username',
@@ -125,6 +284,7 @@ class _LoginPageState extends State<LoginPage> {
                           const SizedBox(height: 16),
                           TextFormField(
                             controller: _passwordController,
+                            enabled: !_isLoading,
                             obscureText: _obscurePassword,
                             decoration: InputDecoration(
                               labelText: 'Password',
@@ -170,17 +330,19 @@ class _LoginPageState extends State<LoginPage> {
                                   child: Text('UMKM (Pembeli Patungan)'),
                                 ),
                                 DropdownMenuItem(
-                                  value: 'Supplier',
+                                  value: 'SUPPLIER',
                                   child: Text('Supplier (Pemasok Kemasan)'),
                                 ),
                               ],
-                              onChanged: (value) {
-                                if (value != null) {
-                                  setState(() {
-                                    _selectedRole = value;
-                                  });
-                                }
-                              },
+                              onChanged: _isLoading
+                                  ? null
+                                  : (value) {
+                                      if (value != null) {
+                                        setState(() {
+                                          _selectedRole = value;
+                                        });
+                                      }
+                                    },
                             ),
                           ],
                           const SizedBox(height: 20),
@@ -190,20 +352,33 @@ class _LoginPageState extends State<LoginPage> {
                               foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(vertical: 14),
                             ),
-                            onPressed: _handleSubmit,
-                            child: Text(
-                              _isRegisterMode ? 'Daftar' : 'Masuk',
-                              style: const TextStyle(fontWeight: FontWeight.bold),
-                            ),
+                            onPressed: _isLoading ? null : _handleSubmit,
+                            child: _isLoading
+                                ? const SizedBox(
+                                    height: 20,
+                                    width: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : Text(
+                                    _isRegisterMode ? 'Daftar' : 'Masuk',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
                           ),
                           const SizedBox(height: 8),
                           TextButton(
-                            onPressed: () {
-                              setState(() {
-                                _isRegisterMode = !_isRegisterMode;
-                                _formKey.currentState?.reset();
-                              });
-                            },
+                            onPressed: _isLoading
+                                ? null
+                                : () {
+                                    setState(() {
+                                      _isRegisterMode = !_isRegisterMode;
+                                      _formKey.currentState?.reset();
+                                    });
+                                  },
                             child: Text(
                               _isRegisterMode
                                   ? 'Sudah punya akun? Masuk'
