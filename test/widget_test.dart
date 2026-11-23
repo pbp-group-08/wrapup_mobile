@@ -28,16 +28,19 @@ void main() {
     expect(c.statusLabel, 'Terbuka');
   });
 
-  testWidgets('Beranda tampil dan drawer berisi Patungan Beli', (tester) async {
+  testWidgets('Beranda tampil dan drawer berisi semua halaman modul', (tester) async {
     await tester.pumpWidget(const WrapUpApp());
     expect(find.text('WrapUp'), findsWidgets);
 
     await tester.tap(find.byTooltip('Open navigation menu'));
     await tester.pumpAndSettle();
-    expect(
-      find.descendant(of: find.byType(Drawer), matching: find.text('Patungan Beli')),
-      findsOneWidget,
-    );
+    for (final title in ['Patungan Beli', 'Katalog Produk', 'Review & Rating', 'Masuk / Daftar']) {
+      expect(
+        find.descendant(of: find.byType(Drawer), matching: find.text(title)),
+        findsOneWidget,
+        reason: title,
+      );
+    }
   });
 
   testWidgets('Kartu kampanye menampilkan progres dan status', (tester) async {

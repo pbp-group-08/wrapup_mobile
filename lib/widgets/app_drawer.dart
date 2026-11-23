@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../screens/catalog_page.dart';
 import '../screens/groupbuy_page.dart';
 import '../screens/home_page.dart';
+import '../screens/login_page.dart';
+import '../screens/reviews_page.dart';
 import '../theme.dart';
 
 /// Navigasi utama aplikasi. Halaman modul baru ditambahkan ke daftar [_items].
@@ -11,8 +14,10 @@ class AppDrawer extends StatelessWidget {
   static final List<_DrawerItem> _items = [
     _DrawerItem('Beranda', Icons.home_outlined, () => const HomePage()),
     _DrawerItem('Patungan Beli', Icons.groups_outlined, () => const GroupbuyPage()),
-    // Halaman modul lain disambungkan di sini setelah PR masing-masing masuk:
-    // Katalog Produk (Davin), Profil Supplier (Dean), Ulasan (Baby), Papan Kebutuhan (Nae).
+    _DrawerItem('Katalog Produk', Icons.inventory_2_outlined, () => const CatalogPage()),
+    _DrawerItem('Review & Rating', Icons.star_outline, () => const ReviewsPage()),
+    _DrawerItem('Masuk / Daftar', Icons.login, () => const LoginPage()),
+    // Papan Kebutuhan (Nae) ditambahkan di sini setelah PR needs_page.dart masuk.
   ];
 
   @override
