@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/app_drawer.dart';
 
 class NeedsPage extends StatelessWidget {
     const NeedsPage({super.key});
@@ -56,6 +57,7 @@ class NeedsPage extends StatelessWidget {
             ),
             ],
         ),
+        drawer: const AppDrawer(),
         body: ListView.builder(
             padding: const EdgeInsets.all(16.0),
             itemCount: dummyNeeds.length,
