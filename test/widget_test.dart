@@ -28,13 +28,21 @@ void main() {
     expect(c.statusLabel, 'Terbuka');
   });
 
-  testWidgets('Beranda tampil dan drawer berisi semua halaman modul', (tester) async {
+  testWidgets('Beranda tampil dan drawer berisi semua halaman modul', (
+    tester,
+  ) async {
     await tester.pumpWidget(const WrapUpApp());
     expect(find.text('WrapUp'), findsWidgets);
 
     await tester.tap(find.byTooltip('Open navigation menu'));
     await tester.pumpAndSettle();
-    for (final title in ['Patungan Beli', 'Katalog Produk', 'Review & Rating', 'Masuk / Daftar']) {
+    for (final title in [
+      'Patungan Beli',
+      'Katalog Produk',
+      'Review & Rating',
+      'Papan Kebutuhan',
+      'Masuk / Daftar',
+    ]) {
       expect(
         find.descendant(of: find.byType(Drawer), matching: find.text(title)),
         findsOneWidget,
@@ -44,9 +52,11 @@ void main() {
   });
 
   testWidgets('Kartu kampanye menampilkan progres dan status', (tester) async {
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(body: CampaignCard(campaign: Campaign.fromJson(sample))),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: CampaignCard(campaign: Campaign.fromJson(sample))),
+      ),
+    );
     expect(find.text('200 / 500 pcs (40%)'), findsOneWidget);
     expect(find.text('Terbuka'), findsOneWidget);
   });
