@@ -145,7 +145,37 @@ Data aplikasi tidak disimpan di aplikasi mobile. Seluruh data berada di database
 >
 > Semua endpoint mengikuti standar API bersama di `wrapup/api.py` (repo web): login memakai session Django (cookie), balasan sukses berisi objek atau `{"results": [...]}`, balasan gagal berbentuk `{"error": "..."}` atau `{"errors": {...}}` untuk validasi (400). Endpoint bertanda 🔒 butuh login.
 
-### Patungan Beli
+### Autentikasi (Dean)
+
+| Metode | Endpoint | Keterangan |
+|---|---|---|
+| POST | `/auth/api/register/` | Registrasi akun baru (UMKM atau Supplier) |
+| POST | `/auth/api/login/` | Login, menyimpan cookie session |
+| POST | `/auth/api/logout/` | Logout |
+| GET 🔒 | `/auth/api/me/` | Data akun yang sedang login |
+
+### Profil Pemasok (Dean)
+
+| Metode | Endpoint | Keterangan |
+|---|---|---|
+| GET | `/suppliers/api/` | Daftar pemasok |
+| GET | `/suppliers/api/<id>/` | Detail pemasok |
+| GET / POST 🔒 | `/suppliers/api/profile/` | Lihat atau ubah profil pemasok milik sendiri |
+| POST 🔒 | `/suppliers/api/create/` | Buat profil pemasok |
+| POST 🔒 | `/suppliers/api/<id>/update/` | Ubah profil pemasok |
+| POST 🔒 | `/suppliers/api/<id>/delete/` | Hapus profil pemasok |
+
+### Katalog Produk (Davin)
+
+| Metode | Endpoint | Keterangan |
+|---|---|---|
+| GET | `/catalog/api/products/` | Daftar produk kemasan |
+| GET | `/catalog/api/products/<id>/` | Detail produk |
+| POST 🔒 | `/catalog/api/products/create/` | Tambah produk |
+| POST 🔒 | `/catalog/api/products/<id>/update/` | Ubah produk |
+| POST 🔒 | `/catalog/api/products/<id>/delete/` | Hapus produk |
+
+### Patungan Beli (Kemas)
 
 | Metode | Endpoint | Keterangan |
 |---|---|---|
@@ -158,14 +188,28 @@ Data aplikasi tidak disimpan di aplikasi mobile. Seluruh data berada di database
 | POST 🔒 | `/groupbuy/api/commitments/<id>/cancel/` | Batalkan komitmen sendiri |
 | GET 🔒 | `/groupbuy/api/supplier/campaigns/` | Kampanye untuk produk milik supplier yang login |
 
-### Modul lain
+### Review dan Rating (Baby)
 
-| Modul | Endpoint | Keterangan | Status |
-|---|---|---|---|
-| Autentikasi dan Profil Pemasok | _akan diisi_ | Registrasi, login, logout, profil dan daftar supplier | Dikerjakan |
-| Katalog Produk | _akan diisi_ | Daftar, detail, tambah, ubah, hapus produk | Dikerjakan |
-| Review dan Rating | _akan diisi_ | Daftar, tambah, ubah, hapus ulasan | Dikerjakan |
-| Papan Kebutuhan | _akan diisi_ | Daftar, tambah, ubah, hapus, tandai terpenuhi | Dikerjakan |
+| Metode | Endpoint | Keterangan |
+|---|---|---|
+| GET | `/reviews/api/` | Daftar ulasan |
+| GET | `/reviews/api/<id>/` | Detail ulasan |
+| GET | `/reviews/api/supplier/<supplier_id>/` | Ulasan untuk satu pemasok |
+| POST 🔒 | `/reviews/api/create/` | Tulis ulasan |
+| POST 🔒 | `/reviews/api/supplier/<supplier_id>/create/` | Tulis ulasan untuk pemasok tertentu |
+| POST 🔒 | `/reviews/api/<id>/update/` | Ubah ulasan milik sendiri |
+| POST 🔒 | `/reviews/api/<id>/delete/` | Hapus ulasan milik sendiri |
+
+### Papan Kebutuhan (Rania)
+
+| Metode | Endpoint | Keterangan |
+|---|---|---|
+| GET | `/needs/api/needs/` | Daftar kebutuhan kemasan |
+| GET | `/needs/api/needs/<id>/` | Detail kebutuhan |
+| POST 🔒 | `/needs/api/needs/create/` | Posting kebutuhan baru |
+| POST 🔒 | `/needs/api/needs/<id>/update/` | Ubah kebutuhan milik sendiri |
+| POST 🔒 | `/needs/api/needs/<id>/delete/` | Hapus kebutuhan milik sendiri |
+| POST 🔒 | `/needs/api/needs/<id>/fulfill/` | Tandai kebutuhan sebagai terpenuhi |
 
 ---
 
