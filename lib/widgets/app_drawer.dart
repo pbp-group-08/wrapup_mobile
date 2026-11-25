@@ -4,6 +4,7 @@ import '../screens/catalog_page.dart';
 import '../screens/groupbuy_page.dart';
 import '../screens/home_page.dart';
 import '../screens/login_page.dart';
+import '../screens/needs_page.dart';
 import '../screens/reviews_page.dart';
 import '../theme.dart';
 
@@ -13,11 +14,27 @@ class AppDrawer extends StatelessWidget {
 
   static final List<_DrawerItem> _items = [
     _DrawerItem('Beranda', Icons.home_outlined, () => const HomePage()),
-    _DrawerItem('Patungan Beli', Icons.groups_outlined, () => const GroupbuyPage()),
-    _DrawerItem('Katalog Produk', Icons.inventory_2_outlined, () => const CatalogPage()),
-    _DrawerItem('Review & Rating', Icons.star_outline, () => const ReviewsPage()),
+    _DrawerItem(
+      'Patungan Beli',
+      Icons.groups_outlined,
+      () => const GroupbuyPage(),
+    ),
+    _DrawerItem(
+      'Katalog Produk',
+      Icons.inventory_2_outlined,
+      () => const CatalogPage(),
+    ),
+    _DrawerItem(
+      'Review & Rating',
+      Icons.star_outline,
+      () => const ReviewsPage(),
+    ),
+    _DrawerItem(
+      'Papan Kebutuhan',
+      Icons.campaign_outlined,
+      () => const NeedsPage(),
+    ),
     _DrawerItem('Masuk / Daftar', Icons.login, () => const LoginPage()),
-    // Papan Kebutuhan (Nae) ditambahkan di sini setelah PR needs_page.dart masuk.
   ];
 
   @override
@@ -34,7 +51,11 @@ class AppDrawer extends StatelessWidget {
               children: [
                 Text(
                   'WrapUp',
-                  style: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 28,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 SizedBox(height: 4),
                 Text(
