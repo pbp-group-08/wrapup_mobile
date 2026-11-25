@@ -192,7 +192,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
                       ),
                       const SizedBox(height: 6),
                       DropdownButtonFormField<String>(
-                        value: selectedSupplier,
+                        initialValue: selectedSupplier,
                         decoration: InputDecoration(
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
@@ -624,7 +624,7 @@ class _ReviewCard extends StatelessWidget {
               children: [
                 CircleAvatar(
                   radius: 18,
-                  backgroundColor: WrapUpColors.leaf.withOpacity(0.2),
+                  backgroundColor: WrapUpColors.leaf.withValues(alpha: 0.2),
                   child: Text(
                     review.reviewerName.isNotEmpty
                         ? review.reviewerName[0].toUpperCase()
@@ -680,7 +680,7 @@ class _ReviewCard extends StatelessWidget {
               decoration: BoxDecoration(
                 color: WrapUpColors.cream,
                 borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: WrapUpColors.lime.withOpacity(0.5)),
+                border: Border.all(color: WrapUpColors.lime.withValues(alpha: 0.5)),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
