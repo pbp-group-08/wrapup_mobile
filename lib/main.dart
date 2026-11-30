@@ -3,26 +3,37 @@ import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
 import 'screens/home_page.dart';
+import 'services/session.dart';
 import 'theme.dart';
 
-void main() {
-  runApp(const WrapUpApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // Satu CookieRequest untuk seluruh aplikasi. Data akun dipulihkan dulu sebelum halaman
+  // pertama tampil, supaya request.jsonData sudah terisi setelah aplikasi ditutup-buka.
+  final request = CookieRequest();
+  await restoreSession(request);
+  runApp(WrapUpApp(request: request));
 }
 
 class WrapUpApp extends StatelessWidget {
-  const WrapUpApp({super.key});
+  /// Kalau null (misalnya di test), dibuat CookieRequest baru.
+  final CookieRequest? request;
+
+  const WrapUpApp({super.key, this.request});
 
   @override
   Widget build(BuildContext context) {
     // CookieRequest menyimpan cookie session Django, dipakai semua halaman untuk memanggil API.
-    return Provider(
-      create: (_) => CookieRequest(),
-      child: MaterialApp(
-        title: 'WrapUp',
-        debugShowCheckedModeBanner: false,
-        theme: buildWrapUpTheme(),
-        home: const HomePage(),
-      ),
+    final app = MaterialApp(
+      title: 'WrapUp',
+      debugShowCheckedModeBanner: false,
+      theme: buildWrapUpTheme(),
+      home: const HomePage(),
     );
+    final existing = request;
+    if (existing != null) {
+      return Provider<CookieRequest>.value(value: existing, child: app);
+    }
+    return Provider<CookieRequest>(create: (_) => CookieRequest(), child: app);
   }
 }
