@@ -1,8 +1,9 @@
-/// Model ulasan dan rating untuk pemasok dari endpoint /reviews/api/.
+/// Ulasan pemasok dari endpoint /reviews/api/.
 class Review {
   final int id;
   final int supplierId;
   final String supplierName;
+  final int reviewerId;
   final String reviewerName;
   final int rating;
   final String comment;
@@ -12,6 +13,7 @@ class Review {
     required this.id,
     required this.supplierId,
     required this.supplierName,
+    required this.reviewerId,
     required this.reviewerName,
     required this.rating,
     required this.comment,
@@ -19,28 +21,68 @@ class Review {
   });
 
   factory Review.fromJson(Map<String, dynamic> json) => Review(
-        id: json['id'] as int? ?? 0,
-        supplierId: json['supplier'] as int? ?? (json['supplier_id'] as int? ?? 0),
+        id: json['id'] as int,
+        supplierId: (json['supplier_id'] ?? json['supplier'] ?? 0) as int,
         supplierName: json['supplier_name'] as String? ?? 'Pemasok',
-        reviewerName: json['user'] as String? ??
-            (json['reviewer_name'] as String? ??
-                (json['user_username'] as String? ?? 'Pengguna')),
-        rating: (json['rating'] as num?)?.toInt() ?? 5,
-        comment: json['comment'] as String? ??
-            (json['review_text'] as String? ?? ''),
-        createdAt: json['created_at'] != null
-            ? DateTime.tryParse(json['created_at'].toString())?.toLocal() ??
-                DateTime.now()
-            : DateTime.now(),
+        reviewerId: json['reviewer_id'] as int? ?? 0,
+        reviewerName: json['reviewer'] as String? ??
+            (json['reviewer_name'] as String? ?? 'Pengguna'),
+        rating: (json['rating'] as num).toInt(),
+        comment: json['comment'] as String? ?? '',
+        createdAt:
+            DateTime.tryParse(json['created_at']?.toString() ?? '')?.toLocal() ??
+                DateTime.now(),
       );
 
   Map<String, dynamic> toJson() => {
         'id': id,
-        'supplier': supplierId,
+        'supplier_id': supplierId,
         'supplier_name': supplierName,
-        'reviewer_name': reviewerName,
+        'reviewer_id': reviewerId,
+        'reviewer': reviewerName,
         'rating': rating,
         'comment': comment,
         'created_at': createdAt.toIso8601String(),
       };
+
+  static const _months = [
+    '',
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'Mei',
+    'Jun',
+    'Jul',
+    'Agu',
+    'Sep',
+    'Okt',
+    'Nov',
+    'Des',
+  ];
+
+  String get formattedDate =>
+      '${createdAt.day} ${_months[createdAt.month]} ${createdAt.year}';
+
+  /// Apakah ulasan ini milik user yang sedang login (data dari CookieRequest.jsonData).
+  bool isOwnedBy(Map<String, dynamic> userData) {
+    final userId = userData['id'];
+    if (userId is int && reviewerId > 0) return userId == reviewerId;
+    final username = userData['username'];
+    return username != null && username == reviewerName;
+  }
+}
+
+/// Pemasok ringkas dari endpoint /suppliers/api/, dipakai untuk filter dan form ulasan.
+class SupplierOption {
+  final int id;
+  final String businessName;
+
+  const SupplierOption({required this.id, required this.businessName});
+
+  factory SupplierOption.fromJson(Map<String, dynamic> json) => SupplierOption(
+        id: json['id'] as int,
+        businessName:
+            json['business_name'] as String? ?? 'Pemasok #${json['id']}',
+      );
 }
