@@ -1,0 +1,52 @@
+format_version: "13"
+default_step_lib_source: https://github.com/bitrise-io/bitrise-steplib.git
+project_type: flutter
+
+# Workflow Bitrise untuk WrapUp Mobile.
+# - Setiap push ke main dan setiap PR ke main: test lalu build APK release.
+# - APK hasil build ada di tab "Artifacts" pada halaman build Bitrise.
+# Versi Flutter disamakan dengan yang dipakai tim (cek dengan `flutter --version`).
+
+app:
+  envs:
+    - FLUTTER_VERSION: 3.47.9
+
+trigger_map:
+  - push_branch: main
+    workflow: build-apk
+  - pull_request_target_branch: main
+    workflow: build-apk
+
+workflows:
+  build-apk:
+    steps:
+      - git-clone: {}
+      - script:
+          title: Install Flutter SDK
+          inputs:
+            - content: |
+                #!/usr/bin/env bash
+                set -ex
+                FLUTTER_HOME="$HOME/flutter-sdk"
+                if [ ! -d "$FLUTTER_HOME" ]; then
+                  git clone --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$FLUTTER_HOME"
+                fi
+                envman add --key PATH --value "$FLUTTER_HOME/bin:$PATH"
+                "$FLUTTER_HOME/bin/flutter" --version
+      - script:
+          title: Flutter test
+          inputs:
+            - content: |
+                #!/usr/bin/env bash
+                set -ex
+                flutter pub get
+                flutter test
+      - script:
+          title: Build APK release
+          inputs:
+            - content: |
+                #!/usr/bin/env bash
+                set -ex
+                flutter build apk --release --build-number="$BITRISE_BUILD_NUMBER"
+                cp build/app/outputs/flutter-apk/app-release.apk "$BITRISE_DEPLOY_DIR/wrapup-mobile.apk"
+      - deploy-to-bitrise-io: {}
