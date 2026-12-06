@@ -3,8 +3,8 @@ default_step_lib_source: https://github.com/bitrise-io/bitrise-steplib.git
 project_type: flutter
 
 # Workflow Bitrise untuk WrapUp Mobile.
-# - Setiap push ke main dan setiap PR ke main: test lalu build APK release.
-# - APK hasil build ada di tab "Artifacts" pada halaman build Bitrise.
+# - Setiap push ke main dan setiap PR ke main: jalankan test lalu build APK release.
+# - APK hasil build tersedia di tab "Artifacts" pada halaman build Bitrise.
 # Versi Flutter disamakan dengan yang dipakai tim (cek dengan `flutter --version`).
 
 app:
@@ -20,9 +20,14 @@ trigger_map:
 workflows:
   build-apk:
     steps:
+      - activate-ssh-key:
+          run_if: '{{getenv "SSH_RSA_PRIVATE_KEY" | ne ""}}'
       - git-clone: {}
+      - set-java-version@1:
+          inputs:
+            - set_java_version: "21"
       - script:
-          title: Install Flutter SDK
+          title: Install Flutter SDK & Accept Android Licenses
           inputs:
             - content: |
                 #!/usr/bin/env bash
@@ -33,20 +38,25 @@ workflows:
                 fi
                 envman add --key PATH --value "$FLUTTER_HOME/bin:$PATH"
                 "$FLUTTER_HOME/bin/flutter" --version
+                yes | sdkmanager --licenses >/dev/null || true
       - script:
-          title: Flutter test
+          title: Flutter Analyze & Test
           inputs:
             - content: |
                 #!/usr/bin/env bash
                 set -ex
                 flutter pub get
+                flutter analyze
                 flutter test
       - script:
-          title: Build APK release
+          title: Build APK Release
           inputs:
             - content: |
                 #!/usr/bin/env bash
                 set -ex
-                flutter build apk --release --build-number="$BITRISE_BUILD_NUMBER"
+                flutter build apk --release --build-number="${BITRISE_BUILD_NUMBER:-1}"
                 cp build/app/outputs/flutter-apk/app-release.apk "$BITRISE_DEPLOY_DIR/wrapup-mobile.apk"
-      - deploy-to-bitrise-io: {}
+      - deploy-to-bitrise-io:
+          inputs:
+            - notify_user_groups: none
+            - is_enable_public_page: "true"
