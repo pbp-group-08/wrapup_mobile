@@ -6,6 +6,7 @@ import '../screens/home_page.dart';
 import '../screens/login_page.dart';
 import '../screens/needs_page.dart';
 import '../screens/reviews_page.dart';
+import '../screens/suppliers_page.dart';
 import '../theme.dart';
 
 /// Navigasi utama aplikasi. Halaman modul baru ditambahkan ke daftar [_items].
@@ -33,6 +34,11 @@ class AppDrawer extends StatelessWidget {
       'Papan Kebutuhan',
       Icons.campaign_outlined,
       () => const NeedsPage(),
+    ),
+    _DrawerItem(
+      'Pemasok',
+      Icons.storefront_outlined,
+      () => const SuppliersPage(),
     ),
     _DrawerItem('Masuk / Daftar', Icons.login, () => const LoginPage()),
   ];
