@@ -9,7 +9,7 @@ import '../models/supplier.dart';
 import '../theme.dart';
 import 'supplier_profile_page.dart';
 
-/// halaman detail profil pemasok dari /suppliers/api/<id>/.
+/// halaman detail profil pemasok dari `/suppliers/api/<id>/`.
 class SupplierDetailPage extends StatefulWidget {
   final int supplierId;
   final Supplier? initialSupplier;
