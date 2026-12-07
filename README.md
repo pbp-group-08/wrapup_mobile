@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="assets/branding/wrapup-logo.png" alt="Logo WrapUp" width="320">
+
 # WrapUp Mobile
 
 ### Aplikasi Flutter untuk Patungan Beli UMKM yang Ingin Naik Kelas ke Kemasan Ramah Lingkungan
@@ -225,7 +227,8 @@ Data aplikasi tidak disimpan di aplikasi mobile. Seluruh data berada di database
 
 ## Tautan APK
 
-_Akan ditambahkan setelah APK dirilis (GitHub Release dan Bitrise)._
+- **GitHub Release (versi tes):** https://github.com/pbp-group-08/wrapup_mobile/releases/tag/v0.1.0-test
+- **Bitrise:** _akan ditambahkan setelah build rilis berhasil._
 
 ---
 
