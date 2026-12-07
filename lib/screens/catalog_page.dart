@@ -20,6 +20,7 @@ class _CatalogPageState extends State<CatalogPage> {
   final TextEditingController _searchController = TextEditingController();
 
   List<Product> _products = [];
+  int? _currentSupplierId;
   bool _isLoading = true;
   String? _errorMessage;
   String _searchQuery = '';
@@ -47,12 +48,36 @@ class _CatalogPageState extends State<CatalogPage> {
 
   int? _getCurrentSupplierId(CookieRequest request) {
     if (!request.loggedIn) return null;
+    if (_currentSupplierId != null) return _currentSupplierId;
     final rawId = request.jsonData['supplier_id'] ??
         (request.jsonData['supplier'] is Map
             ? request.jsonData['supplier']['id']
             : request.jsonData['supplier']);
     if (rawId is int) return rawId;
     return int.tryParse(rawId?.toString() ?? '');
+  }
+
+  Future<void> _fetchCurrentSupplierId(CookieRequest request) async {
+    if (!_checkIsSupplier(request)) {
+      if (_currentSupplierId != null && mounted) {
+        setState(() => _currentSupplierId = null);
+      }
+      return;
+    }
+    try {
+      final response = await request.get(apiUrl('/suppliers/api/profile/'));
+      if (!mounted) return;
+      if (response is Map && response['id'] != null) {
+        final id = response['id'] is int
+            ? response['id'] as int
+            : int.tryParse(response['id'].toString());
+        if (id != null && id != _currentSupplierId) {
+          setState(() => _currentSupplierId = id);
+        }
+      }
+    } catch (_) {
+      // Profil supplier mungkin belum dibuat; biarkan null.
+    }
   }
 
   Future<void> _fetchProducts() async {
@@ -63,29 +88,39 @@ class _CatalogPageState extends State<CatalogPage> {
     });
 
     try {
-      final response = await request.get(apiUrl('/catalog/api/products/'));
+      final resultsFuture = request.get(apiUrl('/catalog/api/products/'));
+      await _fetchCurrentSupplierId(request);
+      final response = await resultsFuture;
       if (!mounted) return;
 
       if (response is Map && response['results'] is List) {
         final list = <Product>[];
         for (final item in response['results'] as List) {
-          if (item is Map<String, dynamic>) {
-            list.add(Product.fromJson(item));
+          if (item is Map) {
+            list.add(Product.fromJson(Map<String, dynamic>.from(item)));
           }
         }
         setState(() {
           _products = list;
+          if (_selectedMaterial != 'Semua' &&
+              !list.any((p) => p.materialName == _selectedMaterial)) {
+            _selectedMaterial = 'Semua';
+          }
           _isLoading = false;
         });
       } else if (response is List) {
         final list = <Product>[];
         for (final item in response) {
-          if (item is Map<String, dynamic>) {
-            list.add(Product.fromJson(item));
+          if (item is Map) {
+            list.add(Product.fromJson(Map<String, dynamic>.from(item)));
           }
         }
         setState(() {
           _products = list;
+          if (_selectedMaterial != 'Semua' &&
+              !list.any((p) => p.materialName == _selectedMaterial)) {
+            _selectedMaterial = 'Semua';
+          }
           _isLoading = false;
         });
       } else {
@@ -314,6 +349,8 @@ class _CatalogPageState extends State<CatalogPage> {
     }
 
     return GridView.builder(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.only(bottom: 80),
       itemCount: filtered.length,
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
@@ -340,6 +377,7 @@ class _CatalogPageState extends State<CatalogPage> {
                   builder: (_) => ProductDetailPage(
                     productId: product.id,
                     initialProduct: product,
+                    currentSupplierId: currentSupplierId,
                   ),
                 ),
               );

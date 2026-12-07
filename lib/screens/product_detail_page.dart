@@ -12,11 +12,13 @@ import 'product_form_page.dart';
 class ProductDetailPage extends StatefulWidget {
   final int productId;
   final Product? initialProduct;
+  final int? currentSupplierId;
 
   const ProductDetailPage({
     super.key,
     required this.productId,
     this.initialProduct,
+    this.currentSupplierId,
   });
 
   @override
@@ -25,6 +27,7 @@ class ProductDetailPage extends StatefulWidget {
 
 class _ProductDetailPageState extends State<ProductDetailPage> {
   Product? _product;
+  int? _currentSupplierId;
   bool _isLoading = true;
   bool _isDeleting = false;
   bool _hasChanges = false;
@@ -34,9 +37,20 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   void initState() {
     super.initState();
     _product = widget.initialProduct;
+    _currentSupplierId = widget.currentSupplierId;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _fetchProductDetail();
     });
+  }
+
+  int? _resolveSupplierId(CookieRequest request) {
+    if (_currentSupplierId != null) return _currentSupplierId;
+    final rawSupplierId = request.jsonData['supplier_id'] ??
+        (request.jsonData['supplier'] is Map
+            ? request.jsonData['supplier']['id']
+            : request.jsonData['supplier']);
+    if (rawSupplierId is int) return rawSupplierId;
+    return int.tryParse(rawSupplierId?.toString() ?? '');
   }
 
   bool _canManageProduct(CookieRequest request, Product? product) {
@@ -44,22 +58,29 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     final role = request.jsonData['role']?.toString().toUpperCase();
     if (role != 'SUPPLIER') return false;
 
-    final rawSupplierId = request.jsonData['supplier_id'] ??
-        (request.jsonData['supplier'] is Map
-            ? request.jsonData['supplier']['id']
-            : request.jsonData['supplier']);
+    final currentSupplierId = _resolveSupplierId(request);
+    return currentSupplierId != null && product.supplier == currentSupplierId;
+  }
 
-    if (rawSupplierId != null) {
-      final currentSupplierId = rawSupplierId is int
-          ? rawSupplierId
-          : int.tryParse(rawSupplierId.toString());
-      if (currentSupplierId != null) {
-        return product.supplier == currentSupplierId;
+  Future<void> _fetchCurrentSupplierId(CookieRequest request) async {
+    if (!request.loggedIn) return;
+    final role = request.jsonData['role']?.toString().toUpperCase();
+    if (role != 'SUPPLIER' || _resolveSupplierId(request) != null) return;
+
+    try {
+      final response = await request.get(apiUrl('/suppliers/api/profile/'));
+      if (!mounted) return;
+      if (response is Map && response['id'] != null) {
+        final id = response['id'] is int
+            ? response['id'] as int
+            : int.tryParse(response['id'].toString());
+        if (id != null) {
+          setState(() => _currentSupplierId = id);
+        }
       }
+    } catch (_) {
+      // Profil supplier belum dibuat atau tidak terjangkau.
     }
-
-    // Jika supplier_id tidak disertakan di jsonData, izinkan UI tampil (backend tetap memvalidasi kepemilikan)
-    return true;
   }
 
   Future<void> _fetchProductDetail() async {
@@ -70,14 +91,16 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     });
 
     try {
-      final response = await request.get(
+      final detailFuture = request.get(
         apiUrl('/catalog/api/products/${widget.productId}/'),
       );
+      await _fetchCurrentSupplierId(request);
+      final response = await detailFuture;
       if (!mounted) return;
 
-      if (response is Map<String, dynamic> && response['id'] != null) {
+      if (response is Map && response['id'] != null) {
         setState(() {
-          _product = Product.fromJson(response);
+          _product = Product.fromJson(Map<String, dynamic>.from(response));
           _isLoading = false;
         });
       } else {
@@ -145,9 +168,11 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
 
       if (response is Map && response['error'] != null) {
         _showSnackBar(response['error'].toString(), isError: true);
-      } else {
+      } else if (response is Map && response['deleted'] != null) {
         _showSnackBar('Produk berhasil dihapus.', isError: false);
         Navigator.pop(context, true);
+      } else {
+        _showSnackBar('Gagal menghapus produk.', isError: true);
       }
     } catch (e) {
       _showSnackBar('Gagal menghapus produk: $e', isError: true);
@@ -303,12 +328,16 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                       children: [
                         Icon(Icons.storefront, size: 18, color: Colors.grey.shade600),
                         const SizedBox(width: 6),
-                        Text(
-                          product.supplierName,
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: Colors.grey.shade700,
-                            fontWeight: FontWeight.w500,
+                        Expanded(
+                          child: Text(
+                            product.supplierName,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: Colors.grey.shade700,
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
                         ),
                       ],

@@ -208,6 +208,7 @@ class _ProductFormPageState extends State<ProductFormPage> {
                   const SizedBox(height: 16),
                   DropdownButtonFormField<MaterialOption>(
                     initialValue: _selectedMaterial,
+                    isExpanded: true,
                     decoration: const InputDecoration(
                       labelText: 'Material Kemasan *',
                       border: OutlineInputBorder(),
@@ -217,7 +218,10 @@ class _ProductFormPageState extends State<ProductFormPage> {
                         .map(
                           (mat) => DropdownMenuItem<MaterialOption>(
                             value: mat,
-                            child: Text(mat.name),
+                            child: Text(
+                              mat.name,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                         )
                         .toList(),
@@ -235,7 +239,7 @@ class _ProductFormPageState extends State<ProductFormPage> {
                           controller: _priceController,
                           keyboardType: TextInputType.number,
                           decoration: const InputDecoration(
-                            labelText: 'Harga Satuan (Rp) *',
+                            labelText: 'Harga (Rp) *',
                             hintText: 'Contoh: 1200',
                             border: OutlineInputBorder(),
                             prefixIcon: Icon(Icons.payments_outlined),
