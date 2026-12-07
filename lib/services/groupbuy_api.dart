@@ -58,15 +58,20 @@ class GroupbuyApi {
   }
 
   /// Daftar kampanye. [status]: OPEN, LOCKED, atau FAILED. [mine]: hanya kampanye yang saya ikuti.
+  /// [materialId] dan [foodGrade] menyaring berdasarkan produk, sama seperti filter di web.
   Future<List<Campaign>> campaigns({
     String? status,
     bool mine = false,
     String query = '',
+    int? materialId,
+    bool foodGrade = false,
   }) async {
     final params = {
       'status': ?status,
       if (mine) 'mine': '1',
       if (query.trim().isNotEmpty) 'q': query.trim(),
+      if (materialId != null) 'material': '$materialId',
+      if (foodGrade) 'food_grade': '1',
     };
     final suffix = params.isEmpty
         ? ''

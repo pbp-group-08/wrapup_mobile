@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 
 import '../models/campaign.dart';
 import '../services/groupbuy_api.dart';
-import '../theme.dart';
 import 'groupbuy_widgets.dart';
 
 /// Detail kampanye: peserta, gabung / ubah jumlah, batal komitmen, ubah deadline, hapus.
@@ -27,11 +26,18 @@ class _GroupbuyDetailPageState extends State<GroupbuyDetailPage> {
   CurrentUser? _user;
   String? _error;
   bool _busy = false;
+  final _qty = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _qty.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -58,9 +64,11 @@ class _GroupbuyDetailPageState extends State<GroupbuyDetailPage> {
       await action();
       if (mounted) showMessage(context, success);
     } on ApiException catch (e) {
-      if (mounted) showMessage(context, e.message);
+      if (mounted) showMessage(context, e.message, isError: true);
     } catch (e) {
-      if (mounted) showMessage(context, 'Gagal menghubungi server: $e');
+      if (mounted) {
+        showMessage(context, 'Gagal menghubungi server: $e', isError: true);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -71,17 +79,22 @@ class _GroupbuyDetailPageState extends State<GroupbuyDetailPage> {
     final ownQty = mine?.qty ?? 0;
     var maxQty = c.remainingQty + ownQty;
     if (isCreator) maxQty = maxQty.clamp(0, c.targetQty - 1);
-    final qty = await askQuantity(
-      context,
-      title: mine == null ? 'Gabung kampanye' : 'Ubah jumlah komitmen',
-      hint: 'Maksimal $maxQty pcs',
-      initial: mine?.qty,
-    );
-    if (qty == null || !mounted) return;
+    final qty = int.tryParse(_qty.text.trim());
+    if (qty == null || qty < 1) {
+      showMessage(
+        context,
+        'Isi jumlah antara 1 dan $maxQty pcs.',
+        isError: true,
+      );
+      return;
+    }
+    FocusScope.of(context).unfocus();
     await _run(
       () async {
         final updated = await _api.join(c.id, qty);
-        if (mounted) setState(() => _campaign = updated);
+        if (!mounted) return;
+        _qty.clear();
+        setState(() => _campaign = updated);
       },
       mine == null
           ? 'Berhasil bergabung ($qty pcs).'
@@ -122,216 +135,258 @@ class _GroupbuyDetailPageState extends State<GroupbuyDetailPage> {
   Future<void> _delete(Campaign c) async {
     final ok = await confirm(
       context,
-      'Hapus kampanye?',
+      'Batalkan kampanye?',
       'Kampanye dan semua komitmennya akan dihapus.',
     );
     if (!ok || !mounted) return;
     await _run(() async {
       await _api.delete(c.id);
       if (mounted) Navigator.pop(context);
-    }, 'Kampanye dihapus.');
+    }, 'Kampanye dibatalkan.');
   }
 
   @override
   Widget build(BuildContext context) {
     final c = _campaign;
-    return Scaffold(
-      appBar: AppBar(title: Text(c?.productName ?? 'Detail Kampanye')),
-      body: _error != null
-          ? MessageView(
-              icon: Icons.cloud_off,
-              text: 'Gagal memuat kampanye.\n$_error',
-              onRetry: _load,
-            )
-          : c == null
-          ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: _load,
-              child: ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  _summary(c),
-                  const SizedBox(height: 12),
-                  _actions(c),
-                  const SizedBox(height: 12),
-                  _participants(c),
-                ],
-              ),
-            ),
-    );
-  }
-
-  Widget _summary(Campaign c) {
-    final textTheme = Theme.of(context).textTheme;
-    Widget row(String label, String value) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        children: [
-          Expanded(child: Text(label, style: textTheme.bodySmall)),
-          Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
-        ],
-      ),
-    );
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    c.productName,
-                    style: textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.bold,
+    return Theme(
+      data: groupbuyTheme(context),
+      child: Builder(
+        builder: (context) => Scaffold(
+          appBar: groupbuyAppBar(
+            context,
+            username: _user?.username,
+            loaded: c != null,
+          ),
+          bottomNavigationBar: const GroupbuyNavBar(),
+          body: _error != null
+              ? MessageView(
+                  icon: Icons.cloud_off,
+                  text: 'Gagal memuat kampanye.\n$_error',
+                  onRetry: _load,
+                )
+              : c == null
+              ? const Center(child: CircularProgressIndicator())
+              : FadeIn(
+                  child: RefreshIndicator(
+                    onRefresh: _load,
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+                      children: [
+                        const GroupbuyBackRow(),
+                        _summary(c),
+                        const SizedBox(height: 14),
+                        _joinCard(c),
+                        const SizedBox(height: 14),
+                        _participants(c),
+                        const SizedBox(height: 18),
+                        const GroupbuyFooter(),
+                      ],
                     ),
                   ),
                 ),
-                StatusBadge(campaign: c),
-              ],
-            ),
-            Text(c.supplierName, style: textTheme.bodySmall),
-            const SizedBox(height: 16),
-            CampaignProgress(campaign: c),
-            const SizedBox(height: 12),
-            row('Harga per pcs', formatRupiah(c.unitPrice)),
-            row('Target (MOQ)', '${c.targetQty} pcs'),
-            row('Sisa kuota', '${c.remainingQty} pcs'),
-            row('Batas waktu', formatDateTime(c.deadline)),
-            row('Pembuat', c.creator),
-          ],
         ),
       ),
     );
   }
 
-  Widget _actions(Campaign c) {
+  static const _body = TextStyle(
+    color: GroupbuyColors.ink,
+    fontSize: 12,
+    height: 1.5,
+  );
+
+  static const _heading = TextStyle(
+    color: GroupbuyColors.ink,
+    fontSize: 18,
+    fontWeight: FontWeight.w800,
+  );
+
+  /// Sama dengan web: setelah ada UMKM lain yang berkomitmen, pembuat tidak bisa lagi
+  /// membatalkan komitmennya, mengubah batas waktu, atau menghapus kampanye.
+  bool _creatorLocked(Campaign c) =>
+      c.creator == _user?.username &&
+      c.participants.any((p) => p.username != c.creator);
+
+  Widget _summary(Campaign c) {
     final user = _user;
-    if (user == null) {
-      return const _Note('Masuk sebagai UMKM untuk bergabung ke kampanye ini.');
-    }
-    if (!c.isOpen) {
-      return _Note(
-        'Kampanye ini sudah ${c.statusLabel.toLowerCase()}, komitmen tidak bisa diubah lagi.',
-      );
-    }
-    if (!user.isUmkm) {
-      return const _Note(
-        'Hanya akun UMKM yang bisa bergabung ke kampanye patungan.',
-      );
-    }
-    final mine = c.commitmentOf(user.username);
-    final isCreator = c.creator == user.username;
-    // Sama dengan web: setelah ada UMKM lain yang berkomitmen, pembuat tidak bisa lagi
-    // membatalkan komitmennya, mengubah batas waktu, atau menghapus kampanye.
-    final othersJoined = c.participants.any((p) => p.username != c.creator);
-    final creatorLocked = isCreator && othersJoined;
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        FilledButton.icon(
-          onPressed: _busy ? null : () => _join(c, mine),
-          icon: Icon(mine == null ? Icons.group_add : Icons.edit),
-          label: Text(
-            mine == null ? 'Gabung' : 'Ubah jumlah (${mine.qty} pcs)',
+    final canManage =
+        user != null &&
+        user.isUmkm &&
+        c.isOpen &&
+        c.creator == user.username &&
+        !_creatorLocked(c);
+    return GlowCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  c.productName,
+                  style: _heading.copyWith(fontSize: 22),
+                ),
+              ),
+              const SizedBox(width: 8),
+              StatusBadge(campaign: c),
+            ],
           ),
-        ),
-        if (mine != null && !creatorLocked)
-          OutlinedButton.icon(
-            onPressed: _busy ? null : () => _cancel(c, mine),
-            icon: const Icon(Icons.close),
-            label: const Text('Batalkan komitmen'),
+          const SizedBox(height: 10),
+          Text(
+            '${c.supplierName} · ${formatRupiah(c.unitPrice)} / pcs · min. order ${c.targetQty} pcs',
+            style: _body,
           ),
-        if (creatorLocked)
-          const _Note(
-            'Sudah ada UMKM lain yang bergabung, jadi batas waktu tidak bisa diubah '
-            'dan kampanye tidak bisa dibatalkan.',
+          const SizedBox(height: 12),
+          CampaignProgress(campaign: c),
+          const SizedBox(height: 10),
+          Text(
+            'Batas waktu: ${formatDateTime(c.deadline)}\nDibuat oleh: ${c.creator}',
+            style: _body,
           ),
-        if (isCreator && !creatorLocked) ...[
-          OutlinedButton.icon(
-            onPressed: _busy ? null : () => _editDeadline(c),
-            icon: const Icon(Icons.schedule),
-            label: const Text('Ubah batas waktu'),
-          ),
-          OutlinedButton.icon(
-            onPressed: _busy ? null : () => _delete(c),
-            icon: const Icon(Icons.delete_outline),
-            label: const Text('Hapus kampanye'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: Colors.red.shade700,
+          if (canManage) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: _busy ? null : () => _editDeadline(c),
+                    child: const Text('Ubah Kampanye'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: GroupbuyColors.red,
+                      side: const BorderSide(color: GroupbuyColors.red),
+                    ),
+                    onPressed: _busy ? null : () => _delete(c),
+                    child: const Text('Batalkan Kampanye'),
+                  ),
+                ),
+              ],
             ),
-          ),
+          ],
         ],
-      ],
+      ),
     );
   }
 
-  /// "Pembuat", "Anda", atau keduanya; null kalau tidak ada label (tanpa baris kosong).
-  Widget? _participantLabel(Campaign c, Participant p) {
-    final labels = [
-      if (p.username == c.creator) 'Pembuat',
-      if (p.username == _user?.username) 'Anda',
-    ];
-    return labels.isEmpty ? null : Text(labels.join(' · '));
+  Widget _joinCard(Campaign c) {
+    final user = _user;
+    final String? blocked = user == null
+        ? 'Login dulu buat ikut patungan.'
+        : !c.isOpen
+        ? 'Kampanye ini sudah ${c.statusLabel.toLowerCase()}, komitmen tidak bisa diubah lagi.'
+        : !user.isUmkm
+        ? 'Hanya akun UMKM yang bisa bergabung ke kampanye patungan.'
+        : null;
+    final mine = c.commitmentOf(user?.username);
+    final locked = _creatorLocked(c);
+    return GlowCard(
+      child: SmoothSize(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('Gabung patungan', style: _heading),
+            const SizedBox(height: 10),
+            if (blocked != null)
+              Text(blocked, style: _body)
+            else ...[
+              TextField(
+                controller: _qty,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  suffixIcon: QtyStepper(controller: _qty),
+                  hintText: mine == null
+                      ? 'Jumlah (pcs)'
+                      : 'Jumlah baru (sekarang ${mine.qty} pcs)',
+                ),
+              ),
+              const SizedBox(height: 10),
+              FilledButton(
+                onPressed: _busy ? null : () => _join(c, mine),
+                child: Text(mine == null ? 'Gabung' : 'Ubah Komitmen'),
+              ),
+              if (mine != null && !locked)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      foregroundColor: GroupbuyColors.red,
+                      padding: EdgeInsets.zero,
+                    ),
+                    onPressed: _busy ? null : () => _cancel(c, mine),
+                    child: Text('Batalkan komitmen saya (${mine.qty} pcs)'),
+                  ),
+                ),
+              if (locked) ...[
+                const SizedBox(height: 10),
+                const Text(
+                  'Sudah ada UMKM lain yang bergabung, jadi batas waktu tidak bisa diubah '
+                  'dan kampanye tidak bisa dibatalkan.',
+                  style: _body,
+                ),
+              ],
+            ],
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _participants(Campaign c) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+    return GlowCard(
+      child: SmoothSize(
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-              child: Text(
-                'Peserta (${c.participants.length})',
-                style: Theme.of(context).textTheme.titleMedium
-                    ?.copyWith(fontWeight: FontWeight.bold),
-              ),
-            ),
+            Text('Peserta (${c.participants.length})', style: _heading),
+            const SizedBox(height: 8),
             if (c.participants.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(16),
-                child: Text('Belum ada peserta.'),
-              ),
+              const Text('Belum ada yang gabung.', style: _body),
             for (final p in c.participants)
-              ListTile(
-                dense: true,
-                leading: const Icon(
-                  Icons.storefront_outlined,
-                  color: WrapUpColors.green,
+              Container(
+                key: ValueKey('participant-${p.id}'),
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                decoration: const BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(color: GroupbuyColors.line),
+                  ),
                 ),
-                title: Text(p.username),
-                subtitle: _participantLabel(c, p),
-                trailing: Text(
-                  '${p.qty} pcs',
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text.rich(
+                        TextSpan(
+                          text: p.username,
+                          style: _body.copyWith(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                          children: [
+                            for (final label in [
+                              if (p.username == c.creator) 'Pembuat',
+                              if (p.username == _user?.username) 'Anda',
+                            ])
+                              TextSpan(
+                                text: ' · $label',
+                                style: const TextStyle(
+                                  color: GroupbuyColors.muted,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    Text('${p.qty} pcs', style: _body.copyWith(fontSize: 13)),
+                  ],
                 ),
               ),
           ],
         ),
       ),
-    );
-  }
-}
-
-class _Note extends StatelessWidget {
-  final String text;
-
-  const _Note(this.text);
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: WrapUpColors.lime.withValues(alpha: 0.35),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Text(text),
     );
   }
 }
