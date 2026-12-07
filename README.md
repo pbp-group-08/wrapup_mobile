@@ -232,7 +232,7 @@ Data aplikasi tidak disimpan di aplikasi mobile. Seluruh data berada di database
 
 ## Video Promosi
 
-_Akan ditambahkan (bonus)._
+[WrapUp! PBP C08 (YouTube)](https://youtu.be/DKFm0FhaC1k)
 
 ---
 
