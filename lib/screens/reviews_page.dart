@@ -6,13 +6,13 @@ import 'package:provider/provider.dart';
 
 import '../config.dart';
 import '../models/review.dart';
-import '../theme.dart';
 import '../widgets/app_drawer.dart';
 import 'login_page.dart';
+import 'reviews_style.dart';
 
-/// Halaman Review & Rating yang terintegrasi penuh dengan endpoint DRF:
+/// Halaman Ulasan & Rating sesuai desain Figma mobile, terhubung penuh ke DRF:
 /// - `GET  /reviews/api/?supplier_id=&mine=1&q=`    daftar ulasan
-/// - `GET  /suppliers/api/`                         daftar pemasok (filter & form)
+/// - `GET  /suppliers/api/`                         daftar pemasok
 /// - `POST /reviews/api/supplier/<id>/create/`      tambah ulasan
 /// - `POST /reviews/api/<id>/update/`               ubah ulasan sendiri
 /// - `POST /reviews/api/<id>/delete/`               hapus ulasan sendiri
@@ -30,9 +30,10 @@ class _ReviewsPageState extends State<ReviewsPage> {
   final TextEditingController _searchController = TextEditingController();
   List<SupplierOption> _suppliers = [];
 
-  int? _selectedSupplierId; // null = semua pemasok
-  int? _selectedRatingFilter; // null = semua rating
+  int? _selectedSupplierId; // null = Semua Pemasok
+  int? _selectedRatingFilter; // null = Semua bintang
   bool _onlyMine = false;
+  bool _showSearch = false;
 
   @override
   void initState() {
@@ -49,21 +50,28 @@ class _ReviewsPageState extends State<ReviewsPage> {
   }
 
   // ---------------------------------------------------------------------------
-  // Helper respons API
+  // Helper respons & pesan
   // ---------------------------------------------------------------------------
 
   void _showSnackBar(String message, {required bool isError}) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(message),
-        backgroundColor: isError ? Colors.red.shade700 : WrapUpColors.green,
+        content: Text(
+          message,
+          style: TextStyle(
+            fontFamily: reviewsFont,
+            color: isError ? Colors.white : ReviewColors.ink,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        backgroundColor: isError ? ReviewColors.danger : ReviewColors.lime,
         behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
     );
   }
 
-  /// Ambil pesan dari {"error": "..."} atau {"errors": {...}} (standar wrapup/api.py).
   static String extractErrorMessage(dynamic response) {
     if (response is Map) {
       if (response['error'] != null) return response['error'].toString();
@@ -84,7 +92,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
   }
 
   // ---------------------------------------------------------------------------
-  // Pengambilan data dari endpoint DRF
+  // Pengambilan data DRF
   // ---------------------------------------------------------------------------
 
   Future<List<Review>> _fetchReviews() async {
@@ -114,10 +122,14 @@ class _ReviewsPageState extends State<ReviewsPage> {
             .cast<Map<String, dynamic>>()
             .map(SupplierOption.fromJson)
             .toList();
-        if (mounted) setState(() => _suppliers = list);
+        if (mounted) {
+          setState(() {
+            _suppliers = list;
+          });
+        }
       }
     } catch (_) {
-      // Daftar pemasok hanya untuk dropdown filter & form; halaman tetap jalan tanpanya.
+      // Daftar pemasok opsional untuk filter; halaman tetap berjalan tanpanya.
     }
   }
 
@@ -131,50 +143,108 @@ class _ReviewsPageState extends State<ReviewsPage> {
     await next.catchError((_) => <Review>[]);
   }
 
-  // ---------------------------------------------------------------------------
-  // Aksi tambah / ubah / hapus ulasan
-  // ---------------------------------------------------------------------------
-
-  Future<bool> _ensureLoggedIn() async {
-    final request = context.read<CookieRequest>();
-    if (request.loggedIn) return true;
-
-    final shouldLogin = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Perlu Masuk'),
-        content: const Text(
-          'Anda harus masuk terlebih dahulu untuk menulis atau mengelola ulasan.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: WrapUpColors.green),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Masuk'),
-          ),
-        ],
-      ),
+  Future<void> _goToLogin() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const LoginPage()),
     );
-    if (shouldLogin == true && mounted) {
-      await Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const LoginPage()),
-      );
-      if (mounted) {
-        setState(() {});
-        _refresh();
-      }
+    if (mounted) {
+      setState(() {});
+      _refresh();
     }
-    return false;
   }
 
-  Future<void> _openReviewForm({Review? existing}) async {
-    if (!await _ensureLoggedIn()) return;
+  // ---------------------------------------------------------------------------
+  // Pilih pemasok, tulis, ubah, dan hapus ulasan
+  // ---------------------------------------------------------------------------
+
+  String get _selectedSupplierLabel {
+    if (_selectedSupplierId == null) return 'Semua Pemasok';
+    for (final s in _suppliers) {
+      if (s.id == _selectedSupplierId) return s.businessName;
+    }
+    return 'Pemasok #$_selectedSupplierId';
+  }
+
+  Future<void> _openSupplierPicker() async {
+    if (_suppliers.isEmpty) await _fetchSuppliers();
     if (!mounted) return;
+
+    final picked = await showModalBottomSheet<int?>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Pilih Pemasok',
+                    style: TextStyle(
+                      fontFamily: reviewsFont,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: ReviewColors.ink,
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close, size: 20),
+                    onPressed: () => Navigator.pop(ctx, _selectedSupplierId),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    _SupplierTile(
+                      title: 'Semua Pemasok',
+                      selected: _selectedSupplierId == null,
+                      onTap: () => Navigator.pop(ctx, -1),
+                    ),
+                    for (final s in _suppliers)
+                      _SupplierTile(
+                        title: s.businessName,
+                        selected: _selectedSupplierId == s.id,
+                        onTap: () => Navigator.pop(ctx, s.id),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (picked == null || !mounted) return;
+    final nextId = picked == -1 ? null : picked;
+    if (nextId != _selectedSupplierId) {
+      setState(() {
+        _selectedSupplierId = nextId;
+      });
+      _refresh();
+    }
+  }
+
+  Future<void> _openReviewForm({
+    Review? existing,
+    Set<int> reviewedSupplierIds = const {},
+  }) async {
+    final request = context.read<CookieRequest>();
+    if (!request.loggedIn) {
+      await _goToLogin();
+      return;
+    }
 
     if (existing == null && _suppliers.isEmpty) {
       await _fetchSuppliers();
@@ -188,16 +258,35 @@ class _ReviewsPageState extends State<ReviewsPage> {
     }
     if (!mounted) return;
 
+    final availableSuppliers = existing != null
+        ? _suppliers
+        : _suppliers
+            .where((s) => !reviewedSupplierIds.contains(s.id))
+            .toList();
+
+    if (existing == null && availableSuppliers.isEmpty) {
+      _showSnackBar(
+        'Anda sudah memberi ulasan untuk semua pemasok yang tersedia.',
+        isError: true,
+      );
+      return;
+    }
+
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
+      backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      builder: (_) => _ReviewFormSheet(
-        suppliers: _suppliers,
-        existing: existing,
-        initialSupplierId: _selectedSupplierId,
+      builder: (_) => Theme(
+        data: reviewsTheme(context),
+        child: _ReviewFormSheet(
+          suppliers:
+              availableSuppliers.isEmpty ? _suppliers : availableSuppliers,
+          existing: existing,
+          initialSupplierId: _selectedSupplierId,
+        ),
       ),
     );
     if (saved == true) {
@@ -214,20 +303,43 @@ class _ReviewsPageState extends State<ReviewsPage> {
   Future<void> _deleteReview(Review review) async {
     final confirm = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Hapus Ulasan'),
-        content: Text('Hapus ulasan Anda untuk ${review.supplierName}?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Batal'),
+      builder: (ctx) => Theme(
+        data: reviewsTheme(context),
+        child: AlertDialog(
+          backgroundColor: Colors.white,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          title: const Text(
+            'Hapus Ulasan',
+            style: TextStyle(
+              fontFamily: reviewsFont,
+              fontWeight: FontWeight.w800,
+              color: ReviewColors.ink,
+            ),
           ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Hapus'),
+          content: Text(
+            'Yakin ingin menghapus ulasan Anda untuk ${review.supplierName}?',
+            style: const TextStyle(
+              fontFamily: reviewsFont,
+              color: ReviewColors.muted,
+            ),
           ),
-        ],
+          actions: [
+            OutlinedButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: ReviewColors.danger,
+                minimumSize: const Size(0, 38),
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+              ),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Hapus'),
+            ),
+          ],
+        ),
       ),
     );
     if (confirm != true || !mounted) return;
@@ -250,217 +362,343 @@ class _ReviewsPageState extends State<ReviewsPage> {
   }
 
   // ---------------------------------------------------------------------------
-  // UI
+  // UI sesuai Figma
   // ---------------------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
     final request = context.watch<CookieRequest>();
-    final userData =
-        request.loggedIn ? request.jsonData : const <String, dynamic>{};
+    final isLoggedIn = request.loggedIn;
+    final userData = isLoggedIn ? request.jsonData : const <String, dynamic>{};
+    final username = isLoggedIn ? userData['username']?.toString() : null;
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Review & Rating')),
-      drawer: const AppDrawer(),
-      body: FutureBuilder<List<Review>>(
-        future: _reviewsFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
-            return _Message(
-              icon: Icons.cloud_off,
-              text: 'Gagal memuat ulasan.\n${snapshot.error}',
-              onRetry: _refresh,
-            );
-          }
+    return Theme(
+      data: reviewsTheme(context),
+      child: Builder(
+        builder: (context) => Scaffold(
+          appBar: reviewsAppBar(
+            context,
+            username: username,
+            onAfterLogin: () {
+              if (mounted) {
+                setState(() {});
+                _refresh();
+              }
+            },
+          ),
+          drawer: const AppDrawer(),
+          bottomNavigationBar: const ReviewsNavBar(),
+          body: FutureBuilder<List<Review>>(
+            future: _reviewsFuture,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState != ConnectionState.done) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              if (snapshot.hasError) {
+                return _Message(
+                  icon: Icons.cloud_off_outlined,
+                  text: 'Gagal memuat ulasan.\n${snapshot.error}',
+                  onRetry: _refresh,
+                );
+              }
 
-          final all = snapshot.data ?? [];
-          final filtered = _selectedRatingFilter == null
-              ? all
-              : all.where((r) => r.rating == _selectedRatingFilter).toList();
+              final all = snapshot.data ?? [];
+              final filtered = _selectedRatingFilter == null
+                  ? all
+                  : all
+                      .where((r) => r.rating == _selectedRatingFilter)
+                      .toList();
 
-          return RefreshIndicator(
-            onRefresh: _refresh,
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 112),
-              children: [
-                _RatingSummary(reviews: all),
-                const SizedBox(height: 16),
-                _buildSearchField(),
-                const SizedBox(height: 12),
-                _buildSupplierFilter(),
-                const SizedBox(height: 12),
-                _buildChips(request.loggedIn),
-                const SizedBox(height: 16),
-                Text(
-                  'Ulasan Pengguna (${filtered.length})',
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: WrapUpColors.navy,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                if (filtered.isEmpty)
-                  _EmptyCard(onlyMine: _onlyMine)
-                else
-                  ...filtered.map(
-                    (review) => Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: ReviewCard(
-                        review: review,
-                        isMine: request.loggedIn && review.isOwnedBy(userData),
-                        onEdit: () => _openReviewForm(existing: review),
-                        onDelete: () => _deleteReview(review),
+              final reviewedIds = isLoggedIn
+                  ? all
+                      .where((r) => r.isOwnedBy(userData))
+                      .map((r) => r.supplierId)
+                      .toSet()
+                  : const <int>{};
+              final alreadyReviewedSelected = _selectedSupplierId != null &&
+                  reviewedIds.contains(_selectedSupplierId);
+              final allSuppliersReviewed = _suppliers.isNotEmpty &&
+                  _suppliers.every((s) => reviewedIds.contains(s.id));
+              final hasReviewed =
+                  alreadyReviewedSelected || allSuppliersReviewed;
+
+              return RefreshIndicator(
+                onRefresh: _refresh,
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
+                  children: [
+                    _buildSupplierHeader(context),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Ulasan & Rating',
+                      style: TextStyle(
+                        fontFamily: reviewsFont,
+                        fontSize: 22,
+                        height: 1.25,
+                        letterSpacing: -0.65,
+                        fontWeight: FontWeight.w800,
+                        color: ReviewColors.ink,
                       ),
                     ),
-                  ),
-              ],
-            ),
-          );
-        },
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: WrapUpColors.green,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.rate_review_outlined),
-        label: const Text('Tulis Ulasan'),
-        onPressed: () => _openReviewForm(),
-      ),
-    );
-  }
-
-  Widget _buildSearchField() {
-    return TextField(
-      controller: _searchController,
-      decoration: InputDecoration(
-        hintText: 'Cari isi ulasan...',
-        filled: true,
-        fillColor: Colors.white,
-        prefixIcon: const Icon(Icons.search, size: 20),
-        suffixIcon: _searchController.text.isNotEmpty
-            ? IconButton(
-                icon: const Icon(Icons.clear, size: 18),
-                onPressed: () {
-                  _searchController.clear();
-                  setState(() {});
-                  _refresh();
-                },
-              )
-            : null,
-        isDense: true,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.grey.shade300),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.grey.shade300),
-        ),
-      ),
-      onChanged: (_) => setState(() {}),
-      onSubmitted: (_) => _refresh(),
-    );
-  }
-
-  Widget _buildSupplierFilter() {
-    return Row(
-      children: [
-        const Icon(Icons.filter_list, size: 20, color: WrapUpColors.navy),
-        const SizedBox(width: 8),
-        const Text(
-          'Pemasok:',
-          style:
-              TextStyle(fontWeight: FontWeight.bold, color: WrapUpColors.navy),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.grey.shade300),
-            ),
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<int?>(
-                isExpanded: true,
-                value: _suppliers.any((s) => s.id == _selectedSupplierId)
-                    ? _selectedSupplierId
-                    : null,
-                items: [
-                  const DropdownMenuItem<int?>(
-                    value: null,
-                    child: Text('Semua Pemasok'),
-                  ),
-                  ..._suppliers.map(
-                    (s) => DropdownMenuItem<int?>(
-                      value: s.id,
-                      child:
-                          Text(s.businessName, overflow: TextOverflow.ellipsis),
+                    const SizedBox(height: 14),
+                    _RatingSummaryCard(reviews: all),
+                    const SizedBox(height: 14),
+                    _buildActionSection(
+                      isLoggedIn: isLoggedIn,
+                      hasReviewed: hasReviewed,
+                      reviewedIds: reviewedIds,
                     ),
-                  ),
-                ],
-                onChanged: (val) {
-                  setState(() => _selectedSupplierId = val);
-                  _refresh();
-                },
+                    const SizedBox(height: 14),
+                    _buildFilterChips(isLoggedIn),
+                    if (_showSearch) ...[
+                      const SizedBox(height: 12),
+                      _buildSearchField(),
+                    ],
+                    const SizedBox(height: 16),
+                    Text(
+                      'Ulasan Pelanggan (${filtered.length})',
+                      style: const TextStyle(
+                        fontFamily: reviewsFont,
+                        fontSize: 14,
+                        letterSpacing: -0.3,
+                        fontWeight: FontWeight.w800,
+                        color: ReviewColors.blue,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    if (filtered.isEmpty)
+                      _EmptyCard(onlyMine: _onlyMine)
+                    else
+                      ...filtered.map(
+                        (review) => Padding(
+                          padding: const EdgeInsets.only(bottom: 14),
+                          child: ReviewCard(
+                            review: review,
+                            isMine: isLoggedIn && review.isOwnedBy(userData),
+                            showSupplierName: _selectedSupplierId == null,
+                            onEdit: () => _openReviewForm(existing: review),
+                            onDelete: () => _deleteReview(review),
+                          ),
+                        ),
+                      ),
+                    const SizedBox(height: 12),
+                    const Center(
+                      child: Text(
+                        '© WrapUp · Eco Packaging Hub',
+                        style: TextStyle(
+                          fontFamily: reviewsFont,
+                          color: Color(0xFF333333),
+                          fontSize: 11.5,
+                          letterSpacing: -0.3,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Baris "‹ Eco Pack Jaya" seperti di Figma, sekaligus pemilih pemasok & tombol cari.
+  Widget _buildSupplierHeader(BuildContext context) {
+    final canPop = Navigator.canPop(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () {
+              if (canPop) {
+                Navigator.maybePop(context);
+              } else if (_selectedSupplierId != null) {
+                setState(() {
+                  _selectedSupplierId = null;
+                });
+                _refresh();
+              } else {
+                _openSupplierPicker();
+              }
+            },
+            child: const Padding(
+              padding: EdgeInsets.only(right: 4, top: 4, bottom: 4),
+              child: Icon(
+                Icons.chevron_left,
+                size: 18,
+                color: ReviewColors.ink,
               ),
             ),
           ),
-        ),
-      ],
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: InkWell(
+                key: const ValueKey('supplier_picker_button'),
+                borderRadius: BorderRadius.circular(8),
+                onTap: _openSupplierPicker,
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          _selectedSupplierLabel,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: reviewsFont,
+                            color: ReviewColors.ink,
+                            fontSize: 12.5,
+                            letterSpacing: -0.3,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      const Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        size: 16,
+                        color: ReviewColors.muted,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          IconButton(
+            key: const ValueKey('toggle_search_button'),
+            tooltip: 'Cari ulasan',
+            visualDensity: VisualDensity.compact,
+            icon: Icon(
+              _showSearch ? Icons.search_off_rounded : Icons.search_rounded,
+              size: 19,
+              color: ReviewColors.ink,
+            ),
+            onPressed: () {
+              final hadQuery = _searchController.text.trim().isNotEmpty;
+              setState(() {
+                _showSearch = !_showSearch;
+                if (!_showSearch) _searchController.clear();
+              });
+              if (!_showSearch && hadQuery) _refresh();
+            },
+          ),
+        ],
+      ),
     );
   }
 
-  Widget _buildChips(bool isLoggedIn) {
+  /// Banner status & tombol utama sesuai 2 frame Figma (sebelum login & setelah login).
+  Widget _buildActionSection({
+    required bool isLoggedIn,
+    required bool hasReviewed,
+    required Set<int> reviewedIds,
+  }) {
+    if (!isLoggedIn) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            decoration: BoxDecoration(
+              color: ReviewColors.infoBg,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: const Text(
+              'Hanya UMKM yang sudah login yang dapat menulis ulasan.',
+              style: TextStyle(
+                fontFamily: reviewsFont,
+                color: ReviewColors.infoText,
+                fontSize: 11.5,
+                height: 1.35,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          FilledButton(
+            onPressed: _goToLogin,
+            child: const Text('Login Sekarang'),
+          ),
+        ],
+      );
+    }
+
+    if (hasReviewed) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        decoration: BoxDecoration(
+          color: ReviewColors.lime,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: const Text(
+          'Anda sudah memberi ulasan untuk supplier ini. Edit atau hapus di bawah.',
+          style: TextStyle(
+            fontFamily: reviewsFont,
+            color: ReviewColors.ink,
+            fontSize: 11.5,
+            height: 1.35,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      );
+    }
+
+    return FilledButton(
+      onPressed: () => _openReviewForm(reviewedSupplierIds: reviewedIds),
+      child: const Text('Tulis Ulasan'),
+    );
+  }
+
+  Widget _buildFilterChips(bool isLoggedIn) {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
         children: [
           Padding(
             padding: const EdgeInsets.only(right: 8),
-            child: FilterChip(
-              label: const Text('Semua Rating'),
-              selected: _selectedRatingFilter == null,
-              onSelected: (_) => setState(() => _selectedRatingFilter = null),
-              selectedColor: WrapUpColors.lime,
-              checkmarkColor: WrapUpColors.navy,
+            child: ReviewsChip(
+              label: 'Semua',
+              selected: _selectedRatingFilter == null && !_onlyMine,
+              onTap: () {
+                final hadMine = _onlyMine;
+                setState(() {
+                  _selectedRatingFilter = null;
+                  _onlyMine = false;
+                });
+                if (hadMine) _refresh();
+              },
             ),
           ),
           for (final star in [5, 4, 3, 2, 1])
             Padding(
               padding: const EdgeInsets.only(right: 8),
-              child: FilterChip(
-                label: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text('$star'),
-                    const SizedBox(width: 2),
-                    const Icon(Icons.star_rounded,
-                        size: 16, color: Colors.amber),
-                  ],
-                ),
+              child: ReviewsChip(
+                label: '$star bintang',
                 selected: _selectedRatingFilter == star,
-                onSelected: (selected) =>
-                    setState(() => _selectedRatingFilter = selected ? star : null),
-                selectedColor: WrapUpColors.lime,
-                checkmarkColor: WrapUpColors.navy,
+                onTap: () {
+                  setState(() {
+                    _selectedRatingFilter =
+                        _selectedRatingFilter == star ? null : star;
+                  });
+                },
               ),
             ),
           if (isLoggedIn)
-            FilterChip(
-              avatar: const Icon(Icons.person, size: 16),
-              label: const Text('Ulasan Saya'),
+            ReviewsChip(
+              label: 'Ulasan Saya',
               selected: _onlyMine,
-              selectedColor: WrapUpColors.lime,
-              checkmarkColor: WrapUpColors.navy,
-              onSelected: (val) {
-                setState(() => _onlyMine = val);
+              onTap: () {
+                setState(() {
+                  _onlyMine = !_onlyMine;
+                });
                 _refresh();
               },
             ),
@@ -468,10 +706,337 @@ class _ReviewsPageState extends State<ReviewsPage> {
       ),
     );
   }
+
+  Widget _buildSearchField() {
+    return TextField(
+      controller: _searchController,
+      style: const TextStyle(
+        fontFamily: reviewsFont,
+        fontSize: 12.5,
+        fontWeight: FontWeight.w600,
+        color: ReviewColors.ink,
+      ),
+      decoration: InputDecoration(
+        hintText: 'Cari ulasan...',
+        hintStyle: const TextStyle(
+          fontFamily: reviewsFont,
+          fontSize: 12.5,
+          color: ReviewColors.muted,
+        ),
+        filled: true,
+        fillColor: Colors.white,
+        prefixIcon: const Icon(
+          Icons.search_rounded,
+          size: 18,
+          color: ReviewColors.muted,
+        ),
+        suffixIcon: _searchController.text.isNotEmpty
+            ? IconButton(
+                icon: const Icon(Icons.close, size: 17),
+                onPressed: () {
+                  _searchController.clear();
+                  setState(() {});
+                  _refresh();
+                },
+              )
+            : null,
+      ),
+      onChanged: (_) => setState(() {}),
+      onSubmitted: (_) => _refresh(),
+    );
+  }
+}
+
+class _SupplierTile extends StatelessWidget {
+  final String title;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _SupplierTile({
+    required this.title,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+      title: Text(
+        title,
+        style: TextStyle(
+          fontFamily: reviewsFont,
+          fontSize: 14,
+          fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+          color: ReviewColors.ink,
+        ),
+      ),
+      trailing: selected
+          ? const Icon(Icons.check_circle, color: ReviewColors.ink, size: 20)
+          : null,
+      onTap: onTap,
+    );
+  }
 }
 
 // -----------------------------------------------------------------------------
-// Form tambah / ubah ulasan
+// Kartu Ringkasan Rating (GlowCard + Bar Gradien sesuai Figma)
+// -----------------------------------------------------------------------------
+
+class _RatingSummaryCard extends StatelessWidget {
+  final List<Review> reviews;
+
+  const _RatingSummaryCard({required this.reviews});
+
+  @override
+  Widget build(BuildContext context) {
+    final total = reviews.length;
+    final average = total == 0
+        ? 0.0
+        : reviews.fold<int>(0, (s, r) => s + r.rating) / total;
+
+    return ReviewsGlowCard(
+      radius: 26,
+      border: 2.3,
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+      child: Row(
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                average.toStringAsFixed(1),
+                style: const TextStyle(
+                  fontFamily: reviewsFont,
+                  fontSize: 36,
+                  height: 1.05,
+                  letterSpacing: -1.2,
+                  fontWeight: FontWeight.w800,
+                  color: ReviewColors.ink,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '$total ulasan UMKM',
+                style: const TextStyle(
+                  fontFamily: reviewsFont,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: ReviewColors.muted,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(width: 20),
+          Expanded(
+            child: Column(
+              children: [5, 4, 3, 2, 1].map((star) {
+                final count = reviews.where((r) => r.rating == star).length;
+                final pct = total == 0 ? 0.0 : (count / total).clamp(0.0, 1.0);
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2.5),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 14,
+                        child: Text(
+                          '$star',
+                          style: const TextStyle(
+                            fontFamily: reviewsFont,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: ReviewColors.ink,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(999),
+                          child: Container(
+                            height: 6,
+                            color: ReviewColors.track,
+                            alignment: Alignment.centerLeft,
+                            child: FractionallySizedBox(
+                              widthFactor: pct,
+                              heightFactor: 1,
+                              child: const DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    colors: [
+                                      ReviewColors.blue,
+                                      Color(0xFF9BE3F8),
+                                      ReviewColors.lime,
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Kartu Ulasan Pelanggan + Tombol "Edit Ulasan" & "Hapus" di Bawah Kartu
+// -----------------------------------------------------------------------------
+
+class ReviewCard extends StatelessWidget {
+  final Review review;
+  final bool isMine;
+  final bool showSupplierName;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+
+  const ReviewCard({
+    super.key,
+    required this.review,
+    required this.isMine,
+    this.showSupplierName = true,
+    required this.onEdit,
+    required this.onDelete,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ReviewsGlowCard(
+          radius: 22,
+          border: 2,
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: [
+                        Text(
+                          review.reviewerName,
+                          style: const TextStyle(
+                            fontFamily: reviewsFont,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 13.5,
+                            letterSpacing: -0.3,
+                            color: ReviewColors.ink,
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: ReviewColors.lime,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: const Text(
+                            'UMKM',
+                            style: TextStyle(
+                              fontFamily: reviewsFont,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              color: ReviewColors.ink,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: List.generate(
+                      5,
+                      (index) => Icon(
+                        Icons.star_rounded,
+                        color: index < review.rating
+                            ? ReviewColors.star
+                            : ReviewColors.starEmpty,
+                        size: 16,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                showSupplierName
+                    ? '${review.formattedDate} · ${review.supplierName}'
+                    : review.formattedDate,
+                style: const TextStyle(
+                  fontFamily: reviewsFont,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: ReviewColors.muted,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                review.comment,
+                style: const TextStyle(
+                  fontFamily: reviewsFont,
+                  fontSize: 13,
+                  height: 1.45,
+                  fontWeight: FontWeight.w500,
+                  color: ReviewColors.ink,
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (isMine) ...[
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: onEdit,
+                  child: const Text('Edit Ulasan'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: ReviewColors.danger,
+                    side: const BorderSide(
+                      color: ReviewColors.danger,
+                      width: 1.2,
+                    ),
+                  ),
+                  onPressed: onDelete,
+                  child: const Text('Hapus'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Bottom Sheet Form Tambah / Ubah Ulasan (Gaya Figma)
 // -----------------------------------------------------------------------------
 
 class _ReviewFormSheet extends StatefulWidget {
@@ -549,29 +1114,38 @@ class _ReviewFormSheetState extends State<_ReviewFormSheet> {
         Navigator.pop(context, true);
       } else {
         final message = _ReviewsPageState.extractErrorMessage(response);
-        setState(() => _errorMessage = message);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(message),
-            backgroundColor: Colors.red.shade700,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        setState(() {
+          _errorMessage = message;
+        });
       }
     } catch (e) {
-      if (mounted) setState(() => _errorMessage = 'Gagal mengirim ulasan: $e');
+      if (mounted) {
+        setState(() {
+          _errorMessage = 'Gagal mengirim ulasan: $e';
+        });
+      }
     } finally {
-      if (mounted) setState(() => _isSubmitting = false);
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+        });
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    OutlineInputBorder roundedBorder(Color color, [double width = 1.4]) =>
+        OutlineInputBorder(
+          borderRadius: BorderRadius.circular(20),
+          borderSide: BorderSide(color: color, width: width),
+        );
+
     return Padding(
       padding: EdgeInsets.only(
         left: 20,
         right: 20,
-        top: 24,
+        top: 22,
         bottom: MediaQuery.of(context).viewInsets.bottom + 24,
       ),
       child: Form(
@@ -579,56 +1153,64 @@ class _ReviewFormSheetState extends State<_ReviewFormSheet> {
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    widget.isEdit ? 'Ubah Ulasan' : 'Tulis Ulasan Pemasok',
+                    widget.isEdit ? 'Edit Ulasan' : 'Tulis Ulasan Pemasok',
                     style: const TextStyle(
+                      fontFamily: reviewsFont,
                       fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: WrapUpColors.navy,
+                      fontWeight: FontWeight.w800,
+                      color: ReviewColors.ink,
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.close),
+                    icon: const Icon(Icons.close, size: 20),
                     onPressed: () => Navigator.pop(context, false),
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
               const Text(
                 'Pemasok',
-                style: TextStyle(fontWeight: FontWeight.w600),
+                style: TextStyle(
+                  fontFamily: reviewsFont,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: ReviewColors.ink,
+                ),
               ),
               const SizedBox(height: 6),
               if (widget.isEdit)
-                InputDecorator(
-                  decoration: InputDecoration(
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 12,
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: ReviewColors.line, width: 1.4),
+                  ),
+                  child: Text(
+                    widget.existing!.supplierName,
+                    style: const TextStyle(
+                      fontFamily: reviewsFont,
+                      fontWeight: FontWeight.w700,
+                      color: ReviewColors.muted,
                     ),
                   ),
-                  child: Text(widget.existing!.supplierName),
                 )
               else
                 DropdownButtonFormField<int>(
                   initialValue: _supplierId,
                   isExpanded: true,
                   decoration: InputDecoration(
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 12,
-                    ),
+                    border: roundedBorder(ReviewColors.ink),
+                    enabledBorder: roundedBorder(ReviewColors.ink),
+                    focusedBorder: roundedBorder(ReviewColors.blue, 1.8),
                   ),
                   items: widget.suppliers
                       .map(
@@ -637,49 +1219,72 @@ class _ReviewFormSheetState extends State<_ReviewFormSheet> {
                           child: Text(
                             s.businessName,
                             overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontFamily: reviewsFont,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       )
                       .toList(),
-                  onChanged: (val) => setState(() => _supplierId = val),
+                  onChanged: (val) => setState(() {
+                    _supplierId = val;
+                  }),
                   validator: (val) => val == null ? 'Pilih pemasok' : null,
                 ),
               const SizedBox(height: 16),
               const Text(
                 'Rating Kepuasan',
-                style: TextStyle(fontWeight: FontWeight.w600),
+                style: TextStyle(
+                  fontFamily: reviewsFont,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: ReviewColors.ink,
+                ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               Row(
                 children: List.generate(5, (index) {
                   final star = index + 1;
                   return IconButton(
                     icon: Icon(
-                      star <= _rating
-                          ? Icons.star_rounded
-                          : Icons.star_border_rounded,
-                      color: Colors.amber.shade700,
+                      Icons.star_rounded,
+                      color: star <= _rating
+                          ? ReviewColors.star
+                          : ReviewColors.starEmpty,
                       size: 36,
                     ),
-                    onPressed: () => setState(() => _rating = star),
+                    onPressed: () => setState(() {
+                      _rating = star;
+                    }),
                   );
                 }),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               const Text(
-                'Ulasan Anda',
-                style: TextStyle(fontWeight: FontWeight.w600),
+                'Ulasan & Masukan',
+                style: TextStyle(
+                  fontFamily: reviewsFont,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: ReviewColors.ink,
+                ),
               ),
               const SizedBox(height: 6),
               TextFormField(
                 controller: _commentController,
                 maxLines: 4,
+                style: const TextStyle(
+                  fontFamily: reviewsFont,
+                  fontSize: 13,
+                  color: ReviewColors.ink,
+                ),
                 decoration: InputDecoration(
                   hintText:
-                      'Bagikan pengalaman Anda mengenai kualitas produk, pengiriman, atau pelayanan pemasok.',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
+                      'Bagikan pengalaman Anda mengenai kualitas kemasan, kerapian, dan pengiriman...',
+                  border: roundedBorder(ReviewColors.ink),
+                  enabledBorder: roundedBorder(ReviewColors.ink),
+                  focusedBorder: roundedBorder(ReviewColors.blue, 1.8),
                 ),
                 validator: (value) => (value == null || value.trim().isEmpty)
                     ? 'Ulasan tidak boleh kosong'
@@ -687,41 +1292,37 @@ class _ReviewFormSheetState extends State<_ReviewFormSheet> {
               ),
               if (_errorMessage != null) ...[
                 const SizedBox(height: 12),
-                Text(
-                  _errorMessage!,
-                  style: TextStyle(color: Colors.red.shade700),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFE4E4),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    _errorMessage!,
+                    style: const TextStyle(
+                      fontFamily: reviewsFont,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: ReviewColors.danger,
+                    ),
+                  ),
                 ),
               ],
               const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: WrapUpColors.green,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  onPressed: _isSubmitting ? null : _submit,
-                  child: _isSubmitting
-                      ? const SizedBox(
-                          height: 20,
-                          width: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : Text(
-                          widget.isEdit ? 'Simpan Perubahan' : 'Kirim Ulasan',
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
+              FilledButton(
+                onPressed: _isSubmitting ? null : _submit,
+                child: _isSubmitting
+                    ? const SizedBox(
+                        height: 18,
+                        width: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
                         ),
-                ),
+                      )
+                    : Text(widget.isEdit ? 'Simpan Perubahan' : 'Kirim Ulasan'),
               ),
             ],
           ),
@@ -732,267 +1333,8 @@ class _ReviewFormSheetState extends State<_ReviewFormSheet> {
 }
 
 // -----------------------------------------------------------------------------
-// Widget pendukung
+// Empty & Error State
 // -----------------------------------------------------------------------------
-
-class _RatingSummary extends StatelessWidget {
-  final List<Review> reviews;
-
-  const _RatingSummary({required this.reviews});
-
-  @override
-  Widget build(BuildContext context) {
-    final total = reviews.length;
-    final average = total == 0
-        ? 0.0
-        : reviews.fold<int>(0, (s, r) => s + r.rating) / total;
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  total == 0 ? '-' : average.toStringAsFixed(1),
-                  style: const TextStyle(
-                    fontSize: 38,
-                    fontWeight: FontWeight.bold,
-                    color: WrapUpColors.navy,
-                  ),
-                ),
-                Row(
-                  children: List.generate(
-                    5,
-                    (i) => Icon(
-                      i < average.round()
-                          ? Icons.star_rounded
-                          : Icons.star_border_rounded,
-                      color: Colors.amber.shade700,
-                      size: 20,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '$total ulasan',
-                  style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
-                ),
-              ],
-            ),
-            const SizedBox(width: 24),
-            Expanded(
-              child: Column(
-                children: [5, 4, 3, 2, 1].map((star) {
-                  final count = reviews.where((r) => r.rating == star).length;
-                  final pct = total == 0 ? 0.0 : count / total;
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 1.5),
-                    child: Row(
-                      children: [
-                        Text(
-                          '$star',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        const Icon(
-                          Icons.star_rounded,
-                          size: 13,
-                          color: Colors.amber,
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(4),
-                            child: LinearProgressIndicator(
-                              value: pct,
-                              minHeight: 6,
-                              backgroundColor: WrapUpColors.cream,
-                              color: WrapUpColors.green,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        SizedBox(
-                          width: 16,
-                          child: Text(
-                            '$count',
-                            textAlign: TextAlign.right,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: Colors.grey.shade600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                }).toList(),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class ReviewCard extends StatelessWidget {
-  final Review review;
-  final bool isMine;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
-
-  const ReviewCard({
-    super.key,
-    required this.review,
-    required this.isMine,
-    required this.onEdit,
-    required this.onDelete,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                CircleAvatar(
-                  radius: 18,
-                  backgroundColor: WrapUpColors.leaf.withValues(alpha: 0.2),
-                  child: Text(
-                    review.reviewerName.isNotEmpty
-                        ? review.reviewerName[0].toUpperCase()
-                        : 'U',
-                    style: const TextStyle(
-                      color: WrapUpColors.green,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        isMine
-                            ? '${review.reviewerName} (Anda)'
-                            : review.reviewerName,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                        ),
-                      ),
-                      Text(
-                        review.formattedDate,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.grey.shade600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Row(
-                  children: List.generate(
-                    5,
-                    (index) => Icon(
-                      index < review.rating
-                          ? Icons.star_rounded
-                          : Icons.star_border_rounded,
-                      color: Colors.amber.shade700,
-                      size: 18,
-                    ),
-                  ),
-                ),
-                if (isMine)
-                  PopupMenuButton<String>(
-                    tooltip: 'Kelola ulasan',
-                    icon: const Icon(Icons.more_vert, size: 20),
-                    onSelected: (value) =>
-                        value == 'edit' ? onEdit() : onDelete(),
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(
-                        value: 'edit',
-                        child: ListTile(
-                          leading: Icon(Icons.edit_outlined),
-                          title: Text('Ubah'),
-                          contentPadding: EdgeInsets.zero,
-                        ),
-                      ),
-                      PopupMenuItem(
-                        value: 'delete',
-                        child: ListTile(
-                          leading: Icon(Icons.delete_outline, color: Colors.red),
-                          title: Text(
-                            'Hapus',
-                            style: TextStyle(color: Colors.red),
-                          ),
-                          contentPadding: EdgeInsets.zero,
-                        ),
-                      ),
-                    ],
-                  ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: WrapUpColors.cream,
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(
-                  color: WrapUpColors.lime.withValues(alpha: 0.5),
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.storefront_outlined,
-                    size: 14,
-                    color: WrapUpColors.navy,
-                  ),
-                  const SizedBox(width: 4),
-                  Flexible(
-                    child: Text(
-                      'Pemasok: ${review.supplierName}',
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: WrapUpColors.navy,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              review.comment,
-              style: const TextStyle(
-                fontSize: 14,
-                height: 1.4,
-                color: Colors.black87,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 class _EmptyCard extends StatelessWidget {
   final bool onlyMine;
@@ -1001,32 +1343,41 @@ class _EmptyCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          children: [
-            Icon(
-              Icons.rate_review_outlined,
-              size: 48,
-              color: Colors.grey.shade400,
+    return ReviewsGlowCard(
+      radius: 22,
+      border: 2,
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+      child: Column(
+        children: [
+          const Icon(
+            Icons.rate_review_outlined,
+            size: 40,
+            color: ReviewColors.muted,
+          ),
+          const SizedBox(height: 10),
+          Text(
+            onlyMine
+                ? 'Anda belum menulis ulasan.'
+                : 'Belum ada ulasan untuk filter ini.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontFamily: reviewsFont,
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              color: ReviewColors.ink,
             ),
-            const SizedBox(height: 12),
-            Text(
-              onlyMine
-                  ? 'Anda belum menulis ulasan.'
-                  : 'Belum ada ulasan untuk filter ini.',
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Coba ganti filter bintang atau pemasok di atas.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: reviewsFont,
+              color: ReviewColors.muted,
+              fontSize: 12,
             ),
-            const SizedBox(height: 4),
-            Text(
-              'Coba ganti filter atau tulis ulasan pertama.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -1051,10 +1402,18 @@ class _Message extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 48, color: WrapUpColors.navy),
+            Icon(icon, size: 44, color: ReviewColors.ink),
             const SizedBox(height: 12),
-            Text(text, textAlign: TextAlign.center),
-            const SizedBox(height: 12),
+            Text(
+              text,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontFamily: reviewsFont,
+                fontSize: 13,
+                color: ReviewColors.muted,
+              ),
+            ),
+            const SizedBox(height: 14),
             OutlinedButton(onPressed: onRetry, child: const Text('Coba lagi')),
           ],
         ),
