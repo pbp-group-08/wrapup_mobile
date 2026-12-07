@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 import 'package:wrapup_mobile/models/supplier.dart';
+import 'package:wrapup_mobile/screens/login_page.dart';
 import 'package:wrapup_mobile/screens/supplier_detail_page.dart';
 import 'package:wrapup_mobile/screens/supplier_profile_page.dart';
 import 'package:wrapup_mobile/screens/suppliers_page.dart';
@@ -271,6 +272,25 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(request.posted, contains('/suppliers/api/profile/'));
+      },
+    );
+
+    testWidgets(
+      'LoginPage menyembunyikan form login saat pengguna sudah masuk',
+      (tester) async {
+        final request = FakeSupplierRequest(
+          {},
+          isLoggedIn: true,
+          userData: {'id': 12, 'username': 'kraft_nusantara', 'role': 'SUPPLIER'},
+        );
+
+        await tester.pumpWidget(_wrap(request, const LoginPage()));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Akun Saya'), findsOneWidget);
+        expect(find.text('Masuk sebagai kraft_nusantara'), findsOneWidget);
+        expect(find.text('Keluar'), findsOneWidget);
+        expect(find.text('Masuk ke Akun'), findsNothing);
       },
     );
   });

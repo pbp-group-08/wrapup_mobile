@@ -164,7 +164,11 @@ class _LoginPageState extends State<LoginPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_isRegisterMode ? 'Daftar Akun' : 'Masuk'),
+        title: Text(
+          request.loggedIn
+              ? 'Akun Saya'
+              : (_isRegisterMode ? 'Daftar Akun' : 'Masuk'),
+        ),
       ),
       drawer: const AppDrawer(),
       body: Center(
@@ -176,15 +180,46 @@ class _LoginPageState extends State<LoginPage> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (request.loggedIn) ...[
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: WrapUpColors.navy,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'WrapUp',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        request.loggedIn
+                            ? 'Anda sedang masuk dan dapat menggunakan seluruh fitur WrapUp.'
+                            : (_isRegisterMode
+                                ? 'Daftar sebagai UMKM atau Supplier kemasan ramah lingkungan.'
+                                : 'Masuk untuk mengakses fitur patungan dan profil pemasok.'),
+                        style: const TextStyle(color: WrapUpColors.lime),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                if (request.loggedIn)
                   Card(
                     child: Padding(
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(20),
                       child: Row(
                         children: [
                           const Icon(
                             Icons.verified_user_outlined,
                             color: WrapUpColors.green,
+                            size: 28,
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -196,7 +231,7 @@ class _LoginPageState extends State<LoginPage> {
                                           activeUsername.isNotEmpty
                                       ? 'Masuk sebagai $activeUsername'
                                       : 'Sesi aktif terdeteksi',
-                                  style: textTheme.titleSmall?.copyWith(
+                                  style: textTheme.titleMedium?.copyWith(
                                     fontWeight: FontWeight.bold,
                                     color: WrapUpColors.navy,
                                   ),
@@ -217,179 +252,155 @@ class _LoginPageState extends State<LoginPage> {
                         ],
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                ],
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: WrapUpColors.navy,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'WrapUp',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        _isRegisterMode
-                            ? 'Daftar sebagai UMKM atau Supplier kemasan ramah lingkungan.'
-                            : 'Masuk untuk mengakses fitur patungan dan profil pemasok.',
-                        style: const TextStyle(color: WrapUpColors.lime),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Form(
-                      key: _formKey,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(
-                            _isRegisterMode ? 'Buat Akun Baru' : 'Masuk ke Akun',
-                            style: textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: WrapUpColors.navy,
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          TextFormField(
-                            controller: _usernameController,
-                            enabled: !_isLoading,
-                            decoration: const InputDecoration(
-                              labelText: 'Username',
-                              hintText: 'Masukkan username',
-                              prefixIcon: Icon(Icons.person_outline),
-                              border: OutlineInputBorder(),
-                            ),
-                            textInputAction: TextInputAction.next,
-                            validator: (value) {
-                              if (value == null || value.trim().isEmpty) {
-                                return 'Username wajib diisi';
-                              }
-                              return null;
-                            },
-                          ),
-                          const SizedBox(height: 16),
-                          TextFormField(
-                            controller: _passwordController,
-                            enabled: !_isLoading,
-                            obscureText: _obscurePassword,
-                            decoration: InputDecoration(
-                              labelText: 'Password',
-                              hintText: 'Masukkan password',
-                              prefixIcon: const Icon(Icons.lock_outline),
-                              border: const OutlineInputBorder(),
-                              suffixIcon: IconButton(
-                                icon: Icon(
-                                  _obscurePassword
-                                      ? Icons.visibility_off_outlined
-                                      : Icons.visibility_outlined,
-                                ),
-                                onPressed: () {
-                                  setState(() {
-                                    _obscurePassword = !_obscurePassword;
-                                  });
-                                },
+                  )
+                else
+                  // tampilkan form masuk/daftar hanya ketika pengguna belum login
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Form(
+                        key: _formKey,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              _isRegisterMode
+                                  ? 'Buat Akun Baru'
+                                  : 'Masuk ke Akun',
+                              style: textTheme.titleLarge?.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: WrapUpColors.navy,
                               ),
                             ),
-                            onFieldSubmitted: (_) => _handleSubmit(),
-                            validator: (value) {
-                              if (value == null || value.isEmpty) {
-                                return 'Password wajib diisi';
-                              }
-                              if (_isRegisterMode && value.length < 8) {
-                                return 'Password minimal 8 karakter';
-                              }
-                              return null;
-                            },
-                          ),
-                          if (_isRegisterMode) ...[
                             const SizedBox(height: 16),
-                            DropdownButtonFormField<String>(
-                              initialValue: _selectedRole,
+                            TextFormField(
+                              controller: _usernameController,
+                              enabled: !_isLoading,
                               decoration: const InputDecoration(
-                                labelText: 'Peran Pengguna',
-                                prefixIcon: Icon(Icons.badge_outlined),
+                                labelText: 'Username',
+                                hintText: 'Masukkan username',
+                                prefixIcon: Icon(Icons.person_outline),
                                 border: OutlineInputBorder(),
                               ),
-                              items: const [
-                                DropdownMenuItem(
-                                  value: 'UMKM',
-                                  child: Text('UMKM (Pembeli Patungan)'),
-                                ),
-                                DropdownMenuItem(
-                                  value: 'SUPPLIER',
-                                  child: Text('Supplier (Pemasok Kemasan)'),
-                                ),
-                              ],
-                              onChanged: _isLoading
-                                  ? null
-                                  : (value) {
-                                      if (value != null) {
-                                        setState(() {
-                                          _selectedRole = value;
-                                        });
-                                      }
-                                    },
+                              textInputAction: TextInputAction.next,
+                              validator: (value) {
+                                if (value == null || value.trim().isEmpty) {
+                                  return 'Username wajib diisi';
+                                }
+                                return null;
+                              },
                             ),
-                          ],
-                          const SizedBox(height: 20),
-                          FilledButton(
-                            style: FilledButton.styleFrom(
-                              backgroundColor: WrapUpColors.green,
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 14),
-                            ),
-                            onPressed: _isLoading ? null : _handleSubmit,
-                            child: _isLoading
-                                ? const SizedBox(
-                                    height: 20,
-                                    width: 20,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Colors.white,
-                                    ),
-                                  )
-                                : Text(
-                                    _isRegisterMode ? 'Daftar' : 'Masuk',
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                    ),
+                            const SizedBox(height: 16),
+                            TextFormField(
+                              controller: _passwordController,
+                              enabled: !_isLoading,
+                              obscureText: _obscurePassword,
+                              decoration: InputDecoration(
+                                labelText: 'Password',
+                                hintText: 'Masukkan password',
+                                prefixIcon: const Icon(Icons.lock_outline),
+                                border: const OutlineInputBorder(),
+                                suffixIcon: IconButton(
+                                  icon: Icon(
+                                    _obscurePassword
+                                        ? Icons.visibility_off_outlined
+                                        : Icons.visibility_outlined,
                                   ),
-                          ),
-                          const SizedBox(height: 8),
-                          TextButton(
-                            onPressed: _isLoading
-                                ? null
-                                : () {
+                                  onPressed: () {
                                     setState(() {
-                                      _isRegisterMode = !_isRegisterMode;
-                                      _formKey.currentState?.reset();
+                                      _obscurePassword = !_obscurePassword;
                                     });
                                   },
-                            child: Text(
-                              _isRegisterMode
-                                  ? 'Sudah punya akun? Masuk'
-                                  : 'Belum punya akun? Daftar sekarang',
+                                ),
+                              ),
+                              onFieldSubmitted: (_) => _handleSubmit(),
+                              validator: (value) {
+                                if (value == null || value.isEmpty) {
+                                  return 'Password wajib diisi';
+                                }
+                                if (_isRegisterMode && value.length < 8) {
+                                  return 'Password minimal 8 karakter';
+                                }
+                                return null;
+                              },
                             ),
-                          ),
-                        ],
+                            if (_isRegisterMode) ...[
+                              const SizedBox(height: 16),
+                              DropdownButtonFormField<String>(
+                                initialValue: _selectedRole,
+                                decoration: const InputDecoration(
+                                  labelText: 'Peran Pengguna',
+                                  prefixIcon: Icon(Icons.badge_outlined),
+                                  border: OutlineInputBorder(),
+                                ),
+                                items: const [
+                                  DropdownMenuItem(
+                                    value: 'UMKM',
+                                    child: Text('UMKM (Pembeli Patungan)'),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'SUPPLIER',
+                                    child: Text('Supplier (Pemasok Kemasan)'),
+                                  ),
+                                ],
+                                onChanged: _isLoading
+                                    ? null
+                                    : (value) {
+                                        if (value != null) {
+                                          setState(() {
+                                            _selectedRole = value;
+                                          });
+                                        }
+                                      },
+                              ),
+                            ],
+                            const SizedBox(height: 20),
+                            FilledButton(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: WrapUpColors.green,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 14,
+                                ),
+                              ),
+                              onPressed: _isLoading ? null : _handleSubmit,
+                              child: _isLoading
+                                  ? const SizedBox(
+                                      height: 20,
+                                      width: 20,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : Text(
+                                      _isRegisterMode ? 'Daftar' : 'Masuk',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                            ),
+                            const SizedBox(height: 8),
+                            TextButton(
+                              onPressed: _isLoading
+                                  ? null
+                                  : () {
+                                      setState(() {
+                                        _isRegisterMode = !_isRegisterMode;
+                                        _formKey.currentState?.reset();
+                                      });
+                                    },
+                              child: Text(
+                                _isRegisterMode
+                                    ? 'Sudah punya akun? Masuk'
+                                    : 'Belum punya akun? Daftar sekarang',
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
               ],
             ),
           ),
