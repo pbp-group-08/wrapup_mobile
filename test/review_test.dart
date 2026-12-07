@@ -125,5 +125,60 @@ void main() {
       expect(find.text('Tulis Ulasan'), findsOneWidget);
       expect(find.byType(FloatingActionButton), findsOneWidget);
     });
+
+    testWidgets('ReviewsPage refresh tidak melempar error Future pada setState', (tester) async {
+      final fakeRequest = _FakeCookieRequest(
+        reviewsPayload: {
+          'results': [sampleReviewJson],
+        },
+      );
+
+      await tester.pumpWidget(
+        Provider<CookieRequest>.value(
+          value: fakeRequest,
+          child: const MaterialApp(
+            home: ReviewsPage(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Besek mendong rapi, kokoh, dan ramah lingkungan.'), findsOneWidget);
+
+      // Ubah data lalu picu _refresh() lewat submit pencarian
+      fakeRequest.reviewsPayload = {
+        'results': [
+          {
+            ...sampleReviewJson,
+            'id': 8,
+            'comment': 'Ulasan baru setelah refresh berhasil tampil!',
+          },
+        ],
+      };
+
+      await tester.enterText(find.byType(TextField), 'baru');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Ulasan baru setelah refresh berhasil tampil!'), findsOneWidget);
+    });
   });
+}
+
+class _FakeCookieRequest extends CookieRequest {
+  Map<String, dynamic> reviewsPayload;
+
+  _FakeCookieRequest({required this.reviewsPayload});
+
+  @override
+  Future<dynamic> get(String url) async {
+    if (url.contains('/suppliers/api/')) {
+      return {
+        'results': [
+          {'id': 2, 'business_name': 'CV Mendong Jaya'},
+        ],
+      };
+    }
+    return reviewsPayload;
+  }
 }

@@ -123,7 +123,11 @@ class _ReviewsPageState extends State<ReviewsPage> {
 
   Future<void> _refresh() async {
     final next = _fetchReviews();
-    setState(() => _reviewsFuture = next);
+    if (mounted) {
+      setState(() {
+        _reviewsFuture = next;
+      });
+    }
     await next.catchError((_) => <Review>[]);
   }
 
@@ -280,7 +284,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
           return RefreshIndicator(
             onRefresh: _refresh,
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 112),
               children: [
                 _RatingSummary(reviews: all),
                 const SizedBox(height: 16),
