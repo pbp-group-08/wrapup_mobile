@@ -1,0 +1,314 @@
+
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pbp_django_auth/pbp_django_auth.dart';
+import 'package:provider/provider.dart';
+import 'package:wrapup_mobile/models/product.dart';
+import 'package:wrapup_mobile/screens/catalog_page.dart';
+import 'package:wrapup_mobile/screens/product_detail_page.dart';
+import 'package:wrapup_mobile/screens/product_form_page.dart';
+
+class FakeCatalogRequest extends CookieRequest {
+  final Map<String, dynamic Function(Map<String, dynamic>? body)> routes;
+  final List<String> postedPaths = [];
+  final List<Map<String, dynamic>> postedBodies = [];
+
+  FakeCatalogRequest(
+    this.routes, {
+    bool isLoggedIn = false,
+    Map<String, dynamic> userData = const {},
+  }) {
+    loggedIn = isLoggedIn;
+    jsonData = Map<String, dynamic>.from(userData);
+  }
+
+  dynamic _reply(String url, Map<String, dynamic>? body) {
+    final path = Uri.parse(url).path;
+    final handler = routes[path];
+    if (handler == null) return {'error': 'Not found'};
+    return handler(body);
+  }
+
+  @override
+  Future<dynamic> get(String url) async => _reply(url, null);
+
+  @override
+  Future<dynamic> postJson(String url, dynamic data) async {
+    final path = Uri.parse(url).path;
+    final decoded = jsonDecode(data as String) as Map<String, dynamic>;
+    postedPaths.add(path);
+    postedBodies.add(decoded);
+    return _reply(url, decoded);
+  }
+}
+
+Widget _wrapCatalog(CookieRequest request, Widget child) =>
+    Provider<CookieRequest>.value(
+      value: request,
+      child: MaterialApp(home: child),
+    );
+
+void main() {
+  group('Product Model Tests', () {
+    final sampleProductJson = {
+      'id': 1,
+      'supplier': 10,
+      'supplier_name': 'Supplier A',
+      'name': 'Paper Bowl',
+      'material_id': 3,
+      'material_name': 'Kertas Kraft Daur Ulang',
+      'price': 2500,
+      'min_order': 100,
+      'description': 'Kemasan ramah lingkungan',
+    };
+
+    test('Product.fromJson parses product correctly', () {
+      final product = Product.fromJson(sampleProductJson);
+
+      expect(product.id, 1);
+      expect(product.supplier, 10);
+      expect(product.supplierName, 'Supplier A');
+      expect(product.name, 'Paper Bowl');
+      expect(product.materialId, 3);
+      expect(product.materialName, 'Kertas Kraft Daur Ulang');
+      expect(product.price, 2500.0);
+      expect(product.minOrder, 100);
+      expect(product.description, 'Kemasan ramah lingkungan');
+    });
+
+    test('Product.fromJson handles string numeric values', () {
+      final product = Product.fromJson({
+        'id': 1,
+        'supplier': 10,
+        'price': '12500.50',
+        'min_order': '50',
+      });
+
+      expect(product.price, 12500.50);
+      expect(product.minOrder, 50);
+    });
+
+    test('Product.fromJson uses default values for missing fields', () {
+      final product = Product.fromJson({});
+
+      expect(product.id, 0);
+      expect(product.supplier, 0);
+      expect(product.supplierName, 'Supplier');
+      expect(product.name, '');
+      expect(product.materialId, 0);
+      expect(product.materialName, '');
+      expect(product.price, 0.0);
+      expect(product.minOrder, 1);
+      expect(product.description, '');
+    });
+
+    test('Product.toJson converts product correctly', () {
+      final product = Product.fromJson(sampleProductJson);
+      final json = product.toJson();
+
+      expect(json['id'], 1);
+      expect(json['supplier'], 10);
+      expect(json['name'], 'Paper Bowl');
+      expect(json['price'], 2500.0);
+      expect(json['min_order'], 100);
+    });
+
+    test('Product.formattedPrice formats price using Indonesian separator', () {
+      final product = Product.fromJson({
+        'price': 2500000,
+      });
+
+      expect(product.formattedPrice, 'Rp2.500.000');
+    });
+
+    test('Product.formattedPrice handles zero', () {
+      final product = Product.fromJson({
+        'price': 0,
+      });
+
+      expect(product.formattedPrice, 'Rp0');
+    });
+  });
+
+  group('MaterialOption Tests', () {
+    test('MaterialOption defaults contains 10 materials', () {
+      expect(MaterialOption.defaults.length, 10);
+    });
+
+    test('MaterialOption defaults starts with Besek Bambu', () {
+      expect(MaterialOption.defaults.first.id, 1);
+      expect(MaterialOption.defaults.first.name, 'Besek Bambu');
+    });
+
+    test('MaterialOption IDs are unique', () {
+      final ids = MaterialOption.defaults.map((e) => e.id).toSet();
+
+      expect(ids.length, MaterialOption.defaults.length);
+    });
+
+    test('MaterialOption names are not empty', () {
+      for (final material in MaterialOption.defaults) {
+        expect(material.name.isNotEmpty, isTrue);
+      }
+    });
+  });
+
+  group('Catalog Widget Tests', () {
+    final ownedProduct = {
+      'id': 1,
+      'supplier': 10,
+      'supplier_name': 'Eco Pack Jaya',
+      'name': 'Besek Bambu Premium',
+      'material_id': 1,
+      'material_name': 'Besek Bambu',
+      'price': 1200,
+      'min_order': 100,
+      'description': 'Besek bambu food grade',
+    };
+
+    final otherProduct = {
+      'id': 2,
+      'supplier': 20,
+      'supplier_name': 'Bambu Nusantara',
+      'name': 'Sedotan Bambu Eco',
+      'material_id': 2,
+      'material_name': 'Sedotan Bambu',
+      'price': 700,
+      'min_order': 200,
+      'description': 'Sedotan bambu alami',
+    };
+
+    testWidgets('CatalogPage memuat produk, memberi padding bawah FAB, dan menampilkan tombol hanya untuk Supplier', (tester) async {
+      final supplierReq = FakeCatalogRequest(
+        {
+          '/catalog/api/products/': (_) => {
+                'results': [ownedProduct, otherProduct],
+              },
+          '/suppliers/api/profile/': (_) => {'id': 10, 'business_name': 'Eco Pack Jaya'},
+        },
+        isLoggedIn: true,
+        userData: {'id': 5, 'username': 'ecopack', 'role': 'SUPPLIER'},
+      );
+
+      await tester.pumpWidget(_wrapCatalog(supplierReq, const CatalogPage()));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Besek Bambu Premium'), findsOneWidget);
+      expect(find.text('Sedotan Bambu Eco'), findsOneWidget);
+      expect(find.text('Tambah Produk'), findsOneWidget);
+      expect(find.byIcon(Icons.verified_user), findsOneWidget);
+
+      final grid = tester.widget<GridView>(find.byType(GridView));
+      expect((grid.padding as EdgeInsets).bottom, greaterThanOrEqualTo(80));
+    });
+
+    testWidgets('CatalogPage menyembunyikan tombol Tambah Produk untuk UMKM', (tester) async {
+      final umkmReq = FakeCatalogRequest(
+        {
+          '/catalog/api/products/': (_) => {'results': [ownedProduct]},
+        },
+        isLoggedIn: true,
+        userData: {'id': 7, 'username': 'umkm_kopi', 'role': 'UMKM'},
+      );
+
+      await tester.pumpWidget(_wrapCatalog(umkmReq, const CatalogPage()));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Tambah Produk'), findsNothing);
+    });
+
+    testWidgets('ProductDetailPage menampilkan Ubah & Hapus hanya untuk supplier pemilik dan bisa menghapus produk', (tester) async {
+      final ownerReq = FakeCatalogRequest(
+        {
+          '/catalog/api/products/1/': (_) => ownedProduct,
+          '/suppliers/api/profile/': (_) => {'id': 10},
+          '/catalog/api/products/1/delete/': (_) => {'deleted': 1},
+        },
+        isLoggedIn: true,
+        userData: {'id': 5, 'username': 'ecopack', 'role': 'SUPPLIER'},
+      );
+
+      await tester.pumpWidget(
+        _wrapCatalog(ownerReq, const ProductDetailPage(productId: 1)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Ubah Produk'), findsOneWidget);
+      expect(find.text('Hapus Produk'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Hapus Produk'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Hapus'));
+      await tester.pumpAndSettle();
+
+      expect(ownerReq.postedPaths, contains('/catalog/api/products/1/delete/'));
+    });
+
+    testWidgets('ProductDetailPage menyembunyikan Ubah & Hapus untuk supplier lain', (tester) async {
+      final otherSupplierReq = FakeCatalogRequest(
+        {
+          '/catalog/api/products/1/': (_) => ownedProduct,
+          '/suppliers/api/profile/': (_) => {'id': 20},
+        },
+        isLoggedIn: true,
+        userData: {'id': 6, 'username': 'bambu', 'role': 'SUPPLIER'},
+      );
+
+      await tester.pumpWidget(
+        _wrapCatalog(otherSupplierReq, const ProductDetailPage(productId: 1)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Ubah Produk'), findsNothing);
+      expect(find.text('Hapus Produk'), findsNothing);
+    });
+
+    testWidgets('ProductFormPage mengirim payload create ke endpoint DRF', (tester) async {
+      final createReq = FakeCatalogRequest(
+        {
+          '/catalog/api/products/create/': (body) => {'id': 99, ...?body},
+        },
+        isLoggedIn: true,
+        userData: {'id': 5, 'username': 'ecopack', 'role': 'SUPPLIER'},
+      );
+
+      await tester.pumpWidget(_wrapCatalog(createReq, const ProductFormPage()));
+      await tester.enterText(find.byType(TextFormField).at(0), 'Kotak Kraft');
+      await tester.enterText(find.byType(TextFormField).at(1), '1500');
+      await tester.enterText(find.byType(TextFormField).at(2), '100');
+      await tester.enterText(find.byType(TextFormField).at(3), 'Kotak kraft ramah lingkungan');
+      await tester.ensureVisible(find.widgetWithText(FilledButton, 'Tambah Produk'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Tambah Produk'));
+      await tester.pumpAndSettle();
+
+      expect(createReq.postedPaths, ['/catalog/api/products/create/']);
+      expect(createReq.postedBodies.first['name'], 'Kotak Kraft');
+    });
+
+    testWidgets('ProductFormPage mengirim payload update ke endpoint DRF', (tester) async {
+      final editReq = FakeCatalogRequest(
+        {
+          '/catalog/api/products/1/update/': (body) => {'id': 1, ...?body},
+        },
+        isLoggedIn: true,
+        userData: {'id': 5, 'username': 'ecopack', 'role': 'SUPPLIER'},
+      );
+
+      await tester.pumpWidget(
+        _wrapCatalog(
+          editReq,
+          ProductFormPage(product: Product.fromJson(ownedProduct)),
+        ),
+      );
+      await tester.enterText(find.byType(TextFormField).at(0), 'Besek Bambu Baru');
+      await tester.ensureVisible(find.widgetWithText(FilledButton, 'Simpan Perubahan'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Simpan Perubahan'));
+      await tester.pumpAndSettle();
+
+      expect(editReq.postedPaths, ['/catalog/api/products/1/update/']);
+      expect(editReq.postedBodies.first['name'], 'Besek Bambu Baru');
+    });
+  });
+}
