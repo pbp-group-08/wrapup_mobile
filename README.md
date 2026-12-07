@@ -78,11 +78,9 @@ Setiap anggota mengerjakan satu modul, melanjutkan modul yang sama dengan Proyek
 |---|---|---|
 | **Autentikasi dan Profil Pemasok** | Registrasi (UMKM atau Supplier), login, dan logout. Supplier membuat dan mengelola profil usaha. Daftar pemasok dapat dicari dan disaring berdasarkan lokasi dan status verifikasi. | Dean |
 | **Katalog Produk Kemasan** | Menampilkan daftar dan detail produk kemasan beserta harga, material, dan MOQ. Supplier menambah, mengubah, dan menghapus produk. Katalog dapat dicari dan disaring berdasarkan material. | Davin |
-| **Patungan Beli** | Menampilkan daftar kampanye patungan beserta progres dan statusnya (terbuka, terkunci, gagal). UMKM membuat kampanye dengan komitmen jumlah sendiri, bergabung ke kampanye lain, mengubah deadline, dan membatalkan komitmen. Daftar dapat disaring berdasarkan status dan kampanye milik sendiri. | Kemas |
+| **Patungan Beli** | Menampilkan daftar kampanye patungan beserta progres dan statusnya (terbuka, terkunci, gagal). UMKM membuat kampanye dengan komitmen jumlah sendiri, bergabung ke kampanye lain, mengubah deadline, membatalkan komitmen, dan membatalkan kampanye miliknya. Daftar dapat dicari dan disaring berdasarkan status, material, food grade, dan kampanye milik sendiri. | Kemas |
 | **Review dan Rating Pemasok** | Pengguna yang login memberi ulasan dan rating untuk pemasok, serta mengubah dan menghapus ulasannya sendiri. | Baby |
 | **Papan Kebutuhan UMKM** | UMKM memposting kebutuhan kemasan yang belum tersedia di katalog (jenis, jumlah, wilayah), lalu mengubah, menghapus, dan menandainya sebagai terpenuhi. | Rania |
-
-> Daftar fitur di atas adalah target aplikasi dan akan diperbarui seiring implementasi.
 
 ---
 
@@ -228,7 +226,7 @@ Data aplikasi tidak disimpan di aplikasi mobile. Seluruh data berada di database
 ## Tautan APK
 
 - **GitHub Release (versi tes):** https://github.com/pbp-group-08/wrapup_mobile/releases/tag/v0.1.0-test
-- **Bitrise:** _akan ditambahkan setelah build rilis berhasil._
+- **Bitrise (halaman instal):** https://app.bitrise.io/app/907d7a86-3ad2-4945-9597-200239873083/installable-artifacts/24303910ab2ed68a/public-install-page/e3a628c4884ad20b81b949d1fb7d21cf
 
 ---
 
