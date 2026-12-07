@@ -45,6 +45,17 @@ class Review {
         'created_at': createdAt.toIso8601String(),
       };
 
+  static const _days = [
+    '',
+    'Senin',
+    'Selasa',
+    'Rabu',
+    'Kamis',
+    'Jumat',
+    'Sabtu',
+    'Minggu',
+  ];
+
   static const _months = [
     '',
     'Jan',
@@ -61,13 +72,20 @@ class Review {
     'Des',
   ];
 
-  String get formattedDate =>
-      '${createdAt.day} ${_months[createdAt.month]} ${createdAt.year}';
+  /// Format sesuai Figma: "Senin, 7 Des 2026 · 10:00".
+  String get formattedDate {
+    String two(int n) => n.toString().padLeft(2, '0');
+    final dayName = _days[createdAt.weekday];
+    final monthName = _months[createdAt.month];
+    return '$dayName, ${createdAt.day} $monthName ${createdAt.year} · '
+        '${two(createdAt.hour)}:${two(createdAt.minute)}';
+  }
 
   /// Apakah ulasan ini milik user yang sedang login (data dari CookieRequest.jsonData).
   bool isOwnedBy(Map<String, dynamic> userData) {
-    final userId = userData['id'];
-    if (userId is int && reviewerId > 0) return userId == reviewerId;
+    final rawId = userData['id'];
+    final userId = rawId is int ? rawId : int.tryParse(rawId?.toString() ?? '');
+    if (userId != null && reviewerId > 0) return userId == reviewerId;
     final username = userData['username'];
     return username != null && username == reviewerName;
   }
