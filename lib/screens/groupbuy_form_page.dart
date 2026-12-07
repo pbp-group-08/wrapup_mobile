@@ -24,6 +24,7 @@ class _GroupbuyFormPageState extends State<GroupbuyFormPage> {
   ProductOption? _product;
   DateTime _deadline = DateTime.now().add(const Duration(days: 7));
   bool _saving = false;
+  String? _username;
 
   @override
   void initState() {
@@ -31,6 +32,12 @@ class _GroupbuyFormPageState extends State<GroupbuyFormPage> {
     // context.read tidak boleh dipanggil di build, jadi API dibuat di sini.
     _api = GroupbuyApi(context.read<CookieRequest>());
     _products = _api.products();
+    _api
+        .currentUser()
+        .then((user) {
+          if (mounted) setState(() => _username = user?.username);
+        })
+        .catchError((_) {});
   }
 
   @override
@@ -55,9 +62,11 @@ class _GroupbuyFormPageState extends State<GroupbuyFormPage> {
       );
       if (mounted) Navigator.pop(context, campaign);
     } on ApiException catch (e) {
-      if (mounted) showMessage(context, e.message);
+      if (mounted) showMessage(context, e.message, isError: true);
     } catch (e) {
-      if (mounted) showMessage(context, 'Gagal menghubungi server: $e');
+      if (mounted) {
+        showMessage(context, 'Gagal menghubungi server: $e', isError: true);
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -65,100 +74,150 @@ class _GroupbuyFormPageState extends State<GroupbuyFormPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Buat Kampanye')),
-      body: FutureBuilder<List<ProductOption>>(
-        future: _products,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
-            return MessageView(
-              icon: Icons.cloud_off,
-              text: 'Gagal memuat produk.\n${snapshot.error}',
-              onRetry: () async => setState(() {
-                _products = _api.products();
-              }),
-            );
-          }
-          return _form(snapshot.data!);
-        },
+    return Theme(
+      data: groupbuyTheme(context),
+      child: Scaffold(
+        appBar: groupbuyAppBar(
+          context,
+          username: _username,
+          loaded: _username != null,
+        ),
+        bottomNavigationBar: const GroupbuyNavBar(),
+        body: FutureBuilder<List<ProductOption>>(
+          future: _products,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (snapshot.hasError) {
+              return MessageView(
+                icon: Icons.cloud_off,
+                text: 'Gagal memuat produk.\n${snapshot.error}',
+                onRetry: () async => setState(() {
+                  _products = _api.products();
+                }),
+              );
+            }
+            return _form(snapshot.data!);
+          },
+        ),
       ),
     );
   }
 
   Widget _form(List<ProductOption> products) {
     final product = _product;
+    Widget label(String text) => Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Text(
+        text,
+        style: const TextStyle(
+          color: GroupbuyColors.ink,
+          fontSize: 13,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
     return Form(
       key: _formKey,
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         children: [
-          DropdownButtonFormField<ProductOption>(
-            initialValue: product,
-            isExpanded: true,
-            decoration: const InputDecoration(
-              labelText: 'Produk',
-              border: OutlineInputBorder(),
+          const GroupbuyBackRow(),
+          const Text(
+            'Buat Kampanye Patungan',
+            style: TextStyle(
+              color: GroupbuyColors.ink,
+              fontSize: 24,
+              letterSpacing: -0.7,
+              fontWeight: FontWeight.w800,
             ),
-            items: [
-              for (final p in products)
-                DropdownMenuItem(
-                  value: p,
-                  child: Text(
-                    '${p.name} · ${p.supplierName}',
-                    overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Pilih produk, jumlah komitmen, dan batas waktu patungan',
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+          ),
+          const SizedBox(height: 10),
+          GlowCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                label('Produk'),
+                DropdownButtonFormField<ProductOption>(
+                  initialValue: product,
+                  isExpanded: true,
+                  icon: const Icon(Icons.unfold_more),
+                  hint: const Text('----'),
+                  items: [
+                    for (final p in products)
+                      DropdownMenuItem(
+                        value: p,
+                        child: Text(
+                          '${p.name} · ${p.supplierName}',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (p) => setState(() => _product = p),
+                  validator: (p) => p == null ? 'Pilih produk.' : null,
+                ),
+                if (product != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      'Target kampanye = MOQ ${product.minOrder} pcs · ${formatRupiah(product.price)} per pcs',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                const SizedBox(height: 16),
+                label('Komitmen Anda (pcs)'),
+                TextFormField(
+                  controller: _qty,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                    hintText: 'XXXX',
+                    suffixIcon: QtyStepper(controller: _qty),
+                    helperMaxLines: 2,
+                    helperText: product == null
+                        ? null
+                        : 'Harus kurang dari ${product.minOrder} pcs, supaya tetap patungan.',
+                  ),
+                  validator: (value) {
+                    final qty = int.tryParse((value ?? '').trim());
+                    if (qty == null || qty < 1) {
+                      return 'Isi jumlah minimal 1 pcs.';
+                    }
+                    if (product != null && qty >= product.minOrder) {
+                      return 'Harus kurang dari ${product.minOrder} pcs.';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 16),
+                label('Batas Waktu'),
+                InkWell(
+                  borderRadius: BorderRadius.circular(999),
+                  onTap: _pickDeadline,
+                  child: InputDecorator(
+                    decoration: const InputDecoration(),
+                    child: Text(
+                      formatDateTime(_deadline),
+                      style: const TextStyle(color: Color(0xFF2A6E9E)),
+                    ),
                   ),
                 ),
-            ],
-            onChanged: (p) => setState(() => _product = p),
-            validator: (p) => p == null ? 'Pilih produk.' : null,
-          ),
-          if (product != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                'Target kampanye = MOQ ${product.minOrder} pcs · ${formatRupiah(product.price)} per pcs',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _qty,
-            keyboardType: TextInputType.number,
-            decoration: InputDecoration(
-              labelText: 'Komitmen Anda (pcs)',
-              helperText: product == null
-                  ? null
-                  : 'Harus kurang dari ${product.minOrder} pcs, supaya tetap patungan.',
-              border: const OutlineInputBorder(),
-            ),
-            validator: (value) {
-              final qty = int.tryParse((value ?? '').trim());
-              if (qty == null || qty < 1) return 'Isi jumlah minimal 1 pcs.';
-              if (product != null && qty >= product.minOrder) {
-                return 'Harus kurang dari ${product.minOrder} pcs.';
-              }
-              return null;
-            },
-          ),
-          const SizedBox(height: 16),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.schedule),
-            title: const Text('Batas waktu'),
-            subtitle: Text(formatDateTime(_deadline)),
-            trailing: TextButton(
-              onPressed: _pickDeadline,
-              child: const Text('Ubah'),
+                const SizedBox(height: 16),
+                FilledButton(
+                  style: FilledButton.styleFrom(elevation: 3),
+                  onPressed: _saving ? null : _submit,
+                  child: Text(_saving ? 'Menyimpan...' : 'Buat Kampanye'),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 24),
-          FilledButton(
-            onPressed: _saving ? null : _submit,
-            child: Text(_saving ? 'Menyimpan...' : 'Buat kampanye'),
-          ),
+          const SizedBox(height: 18),
+          const GroupbuyFooter(),
         ],
       ),
     );

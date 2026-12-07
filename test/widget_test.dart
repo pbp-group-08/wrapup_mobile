@@ -57,7 +57,8 @@ void main() {
         home: Scaffold(body: CampaignCard(campaign: Campaign.fromJson(sample))),
       ),
     );
-    expect(find.text('200 / 500 pcs (40%)'), findsOneWidget);
+    expect(find.text('200 / 500 pcs'), findsOneWidget);
+    expect(find.text('40%'), findsOneWidget);
     expect(find.text('Terbuka'), findsOneWidget);
   });
 }

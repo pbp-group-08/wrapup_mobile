@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../models/campaign.dart';
-import '../theme.dart';
+import 'groupbuy_style.dart';
+
+export 'groupbuy_style.dart';
 
 /// "1500.00" -> "Rp1.500"
 String formatRupiah(String amount) {
@@ -17,12 +19,6 @@ String formatRupiah(String amount) {
 String formatDateTime(DateTime d) {
   String two(int n) => n.toString().padLeft(2, '0');
   return '${two(d.day)}/${two(d.month)}/${d.year} ${two(d.hour)}.${two(d.minute)}';
-}
-
-void showMessage(BuildContext context, String message) {
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message)));
 }
 
 /// Pilih tanggal lalu jam. Batas sama dengan web: di masa depan, paling lama 90 hari.
@@ -49,45 +45,6 @@ Future<DateTime?> pickDeadline(BuildContext context, DateTime initial) async {
   return DateTime(date.year, date.month, date.day, time.hour, time.minute);
 }
 
-/// Dialog isian jumlah pcs. Hasil null kalau dibatalkan.
-Future<int?> askQuantity(
-  BuildContext context, {
-  required String title,
-  required String hint,
-  int? initial,
-}) {
-  final controller = TextEditingController(text: initial?.toString() ?? '');
-  return showDialog<int>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(title),
-      content: TextField(
-        controller: controller,
-        autofocus: true,
-        keyboardType: TextInputType.number,
-        decoration: InputDecoration(
-          labelText: 'Jumlah (pcs)',
-          helperText: hint,
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx),
-          child: const Text('Batal'),
-        ),
-        FilledButton(
-          onPressed: () {
-            final qty = int.tryParse(controller.text.trim());
-            if (qty == null || qty < 1) return;
-            Navigator.pop(ctx, qty);
-          },
-          child: const Text('Simpan'),
-        ),
-      ],
-    ),
-  );
-}
-
 Future<bool> confirm(BuildContext context, String title, String message) async {
   final result = await showDialog<bool>(
     context: context,
@@ -109,6 +66,36 @@ Future<bool> confirm(BuildContext context, String title, String message) async {
   return result ?? false;
 }
 
+/// Tombol naik/turun di ujung field jumlah, seperti di Figma.
+class QtyStepper extends StatelessWidget {
+  final TextEditingController controller;
+
+  const QtyStepper({super.key, required this.controller});
+
+  void _step(int delta) {
+    final next = (int.tryParse(controller.text.trim()) ?? 0) + delta;
+    controller.text = next < 1 ? '1' : '$next';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Widget arrow(IconData icon, String label, int delta) => InkWell(
+      onTap: () => _step(delta),
+      child: Icon(icon, size: 20, semanticLabel: label),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(right: 12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          arrow(Icons.keyboard_arrow_up, 'Tambah', 1),
+          arrow(Icons.keyboard_arrow_down, 'Kurangi', -1),
+        ],
+      ),
+    );
+  }
+}
+
 class StatusBadge extends StatelessWidget {
   final Campaign campaign;
 
@@ -117,19 +104,19 @@ class StatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (bg, fg) = switch (campaign.status) {
-      'OPEN' => (WrapUpColors.lime, WrapUpColors.navy),
-      'LOCKED' => (WrapUpColors.green, Colors.white),
-      _ => (Colors.grey.shade300, Colors.black87),
+      'OPEN' => (GroupbuyColors.lime, GroupbuyColors.ink),
+      'LOCKED' => (const Color(0xFFDCECF8), const Color(0xFF2A6E9E)),
+      _ => (const Color(0xFFFFC5C5), const Color(0xFFDB4A4A)),
     };
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
         campaign.statusLabel,
-        style: TextStyle(color: fg, fontSize: 12, fontWeight: FontWeight.w600),
+        style: TextStyle(color: fg, fontSize: 12, fontWeight: FontWeight.w800),
       ),
     );
   }
@@ -143,20 +130,58 @@ class CampaignProgress extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = campaign;
+    const style = TextStyle(
+      color: Colors.black,
+      fontSize: 12.2,
+      letterSpacing: -0.37,
+      fontWeight: FontWeight.w800,
+    );
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                '${c.committedQty} / ${c.targetQty} pcs',
+                style: style,
+              ),
+            ),
+            Text('${c.progressPercent}%', style: style),
+          ],
+        ),
+        const SizedBox(height: 6),
         ClipRRect(
-          borderRadius: BorderRadius.circular(8),
-          child: LinearProgressIndicator(
-            value: c.progressPercent / 100,
-            minHeight: 8,
-            backgroundColor: WrapUpColors.cream,
-            color: WrapUpColors.green,
+          borderRadius: BorderRadius.circular(999),
+          child: Container(
+            height: 6,
+            color: const Color(0xFFCDCDCD),
+            alignment: Alignment.centerLeft,
+            // Tanpa `begin`: tidak animasi saat pertama tampil, hanya saat nilainya berubah.
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(end: (c.progressPercent / 100).clamp(0.0, 1.0)),
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 280),
+              curve: groupbuyEaseInOut,
+              builder: (_, value, fill) => FractionallySizedBox(
+                widthFactor: value,
+                heightFactor: 1,
+                child: fill,
+              ),
+              child: const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      Color(0xFF0193CC),
+                      Color(0xFFD6ECFF),
+                      GroupbuyColors.lime,
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
-        const SizedBox(height: 8),
-        Text('${c.committedQty} / ${c.targetQty} pcs (${c.progressPercent}%)'),
       ],
     );
   }
@@ -171,41 +196,77 @@ class CampaignCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = campaign;
-    final textTheme = Theme.of(context).textTheme;
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    const black50 = Color(0x80000000);
+    return GlowCard(
+      onTap: onTap,
+      radius: 28,
+      border: 2,
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      c.productName,
-                      style: textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+              Expanded(
+                child: Text(
+                  c.productName,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Color(0xFF333333),
+                    fontSize: 20.7,
+                    height: 1.3,
+                    letterSpacing: -0.62,
+                    fontWeight: FontWeight.w800,
                   ),
-                  StatusBadge(campaign: c),
-                ],
+                ),
               ),
-              const SizedBox(height: 4),
-              Text(c.supplierName, style: textTheme.bodySmall),
-              const SizedBox(height: 12),
-              CampaignProgress(campaign: c),
-              const SizedBox(height: 4),
-              Text(
-                '${formatRupiah(c.unitPrice)} per pcs · Deadline ${formatDateTime(c.deadline)}',
-                style: textTheme.bodySmall,
-              ),
+              const SizedBox(width: 8),
+              StatusBadge(campaign: c),
             ],
           ),
-        ),
+          Text(
+            '${c.supplierName} · ${formatRupiah(c.unitPrice)}/pcs',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: black50,
+              fontSize: 13.7,
+              height: 1.4,
+              letterSpacing: -0.41,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 16),
+          CampaignProgress(campaign: c),
+          const SizedBox(height: 8),
+          Text(
+            'Batas waktu: ${formatDateTime(c.deadline)}',
+            style: const TextStyle(
+              color: black50,
+              fontSize: 12,
+              height: 1.587,
+              letterSpacing: -0.36,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          // Kampanye tertutup cukup ditandai badge; kartunya tetap bisa diketuk.
+          if (c.isOpen) ...[
+            const SizedBox(height: 14),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 42),
+                textStyle: const TextStyle(
+                  fontFamily: groupbuyFont,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              onPressed: onTap,
+              child: const Text('Lihat & Gabung'),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -231,7 +292,7 @@ class MessageView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 48, color: WrapUpColors.navy),
+            Icon(icon, size: 48, color: GroupbuyColors.ink),
             const SizedBox(height: 12),
             Text(text, textAlign: TextAlign.center),
             if (onRetry != null) ...[
