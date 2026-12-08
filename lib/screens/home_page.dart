@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
@@ -31,7 +32,6 @@ class HomePage extends StatelessWidget {
     final username = request.loggedIn
         ? request.jsonData['username']?.toString() ?? ''
         : null;
-    final base = Theme.of(context);
     final theme = groupbuyTheme(context);
 
     return Theme(
@@ -40,6 +40,8 @@ class HomePage extends StatelessWidget {
           backgroundColor: Colors.transparent,
           surfaceTintColor: Colors.transparent,
           scrolledUnderElevation: 0,
+          // Latar transparan dikira gelap, jadi jam dan baterai dipaksa gelap.
+          systemOverlayStyle: SystemUiOverlayStyle.dark,
         ),
       ),
       child: Builder(
@@ -59,8 +61,7 @@ class HomePage extends StatelessWidget {
           ),
           child: Scaffold(
             backgroundColor: Colors.transparent,
-            // Menu samping tetap memakai tema aplikasi, sama seperti di halaman lain.
-            drawer: Theme(data: base, child: const AppDrawer()),
+            drawer: const AppDrawer(),
             appBar: groupbuyAppBar(context, username: username, showName: true),
             bottomNavigationBar: const GroupbuyNavBar(home: true),
             body: SingleChildScrollView(

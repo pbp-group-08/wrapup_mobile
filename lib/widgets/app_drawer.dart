@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:pbp_django_auth/pbp_django_auth.dart';
+import 'package:provider/provider.dart';
 
 import '../screens/catalog_page.dart';
 import '../screens/groupbuy_page.dart';
+import '../screens/groupbuy_style.dart';
 import '../screens/home_page.dart';
 import '../screens/login_page.dart';
 import '../screens/needs_page.dart';
 import '../screens/reviews_page.dart';
 import '../screens/suppliers_page.dart';
-import '../theme.dart';
 
 /// Navigasi utama aplikasi. Halaman modul baru ditambahkan ke daftar [_items].
 class AppDrawer extends StatelessWidget {
@@ -40,47 +43,76 @@ class AppDrawer extends StatelessWidget {
       Icons.storefront_outlined,
       () => const SuppliersPage(),
     ),
-    _DrawerItem('Masuk / Daftar', Icons.login, () => const LoginPage()),
   ];
 
   @override
   Widget build(BuildContext context) {
-    return Drawer(
-      child: ListView(
-        padding: EdgeInsets.zero,
-        children: [
-          const DrawerHeader(
-            decoration: BoxDecoration(color: WrapUpColors.navy),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                Text(
-                  'WrapUp',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 28,
-                    fontWeight: FontWeight.bold,
+    final account = context.read<CookieRequest>().loggedIn
+        ? _DrawerItem(
+            'Akun Saya',
+            Icons.person_outline,
+            () => const LoginPage(),
+          )
+        : _DrawerItem('Masuk / Daftar', Icons.login, () => const LoginPage());
+
+    return Theme(
+      data: groupbuyTheme(context),
+      // Menu putih, jadi jam dan baterai harus gelap walau header halamannya gelap.
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.dark,
+        child: Drawer(
+          backgroundColor: Colors.white,
+          child: ListView(
+            padding: EdgeInsets.zero,
+            children: [
+              DrawerHeader(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    Image.asset('assets/branding/logo-mark.png', height: 44),
+                    const SizedBox(height: 10),
+                    const Text(
+                      'WRAP UP!',
+                      style: TextStyle(
+                        fontFamily: groupbuyFont,
+                        color: GroupbuyColors.ink,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const Text(
+                      'Eco Packaging Hub',
+                      style: TextStyle(
+                        fontFamily: groupbuyFont,
+                        color: GroupbuyColors.muted,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              for (final item in [..._items, account])
+                ListTile(
+                  leading: Icon(item.icon, color: GroupbuyColors.ink),
+                  title: Text(
+                    item.title,
+                    style: const TextStyle(
+                      fontFamily: groupbuyFont,
+                      color: GroupbuyColors.ink,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  onTap: () => Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute(builder: (_) => item.builder()),
                   ),
                 ),
-                SizedBox(height: 4),
-                Text(
-                  'Patungan kemasan ramah lingkungan',
-                  style: TextStyle(color: WrapUpColors.lime),
-                ),
-              ],
-            ),
+            ],
           ),
-          for (final item in _items)
-            ListTile(
-              leading: Icon(item.icon),
-              title: Text(item.title),
-              onTap: () => Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(builder: (_) => item.builder()),
-              ),
-            ),
-        ],
+        ),
       ),
     );
   }
