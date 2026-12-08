@@ -6,8 +6,9 @@ import 'package:provider/provider.dart';
 
 import '../config.dart';
 import '../models/supplier.dart';
-import '../theme.dart';
+import 'reviews_page.dart';
 import 'supplier_profile_page.dart';
+import 'suppliers_style.dart';
 
 /// halaman detail profil pemasok dari `/suppliers/api/<id>/`.
 class SupplierDetailPage extends StatefulWidget {
@@ -80,28 +81,17 @@ class _SupplierDetailPageState extends State<SupplierDetailPage> {
         setState(() {
           _errorMessage = (response is Map && response['error'] != null)
               ? response['error'].toString()
-              : 'Profil pemasok tidak ditemukan.';
+              : 'Profil supplier tidak ditemukan.';
           _isLoading = false;
         });
       }
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _errorMessage = 'Gagal memuat detail pemasok: $e';
+        _errorMessage = 'Gagal memuat detail supplier: $e';
         _isLoading = false;
       });
     }
-  }
-
-  void _showSnackBar(String message, {required bool isError}) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: isError ? Colors.red.shade700 : WrapUpColors.green,
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
   }
 
   Future<void> _openEditProfile(Supplier supplier) async {
@@ -117,13 +107,22 @@ class _SupplierDetailPageState extends State<SupplierDetailPage> {
     }
   }
 
+  Future<void> _openReviews(Supplier supplier) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ReviewsPage(initialSupplierId: supplier.id),
+      ),
+    );
+  }
+
   Future<void> _confirmAndDelete(Supplier supplier) async {
     if (_isDeleting) return;
 
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Hapus Profil Pemasok'),
+        title: const Text('Hapus Profil Supplier'),
         content: Text(
           'Yakin ingin menghapus profil "${supplier.businessName}"?',
         ),
@@ -133,7 +132,7 @@ class _SupplierDetailPageState extends State<SupplierDetailPage> {
             child: const Text('Batal'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
+            style: FilledButton.styleFrom(backgroundColor: SupplierColors.red),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Hapus'),
           ),
@@ -154,14 +153,26 @@ class _SupplierDetailPageState extends State<SupplierDetailPage> {
       if (!mounted) return;
 
       if (response is Map && response['error'] != null) {
-        _showSnackBar(response['error'].toString(), isError: true);
+        showSupplierSnackBar(
+          context,
+          response['error'].toString(),
+          isError: true,
+        );
       } else {
-        _showSnackBar('Profil pemasok berhasil dihapus.', isError: false);
+        showSupplierSnackBar(
+          context,
+          'Profil supplier berhasil dihapus.',
+          isError: false,
+        );
         Navigator.pop(context, true);
       }
     } catch (e) {
       if (!mounted) return;
-      _showSnackBar('Gagal menghapus profil: $e', isError: true);
+      showSupplierSnackBar(
+        context,
+        'Gagal menghapus profil: $e',
+        isError: true,
+      );
     } finally {
       if (mounted) {
         setState(() => _isDeleting = false);
@@ -172,40 +183,35 @@ class _SupplierDetailPageState extends State<SupplierDetailPage> {
   @override
   Widget build(BuildContext context) {
     final request = context.read<CookieRequest>();
+    final activeUsername = request.loggedIn
+        ? request.jsonData['username']?.toString()
+        : null;
     final supplier = _supplier;
     final isOwner = _isOwner(request, supplier);
 
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        // kembalikan status perubahan ke halaman daftar saat kembali
-        if (!didPop) {
-          Navigator.pop(context, _hasChanges);
-        }
-      },
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Detail Pemasok'),
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back),
-            onPressed: () => Navigator.pop(context, _hasChanges),
+    return Theme(
+      data: suppliersTheme(context),
+      child: Builder(
+        builder: (context) => PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (didPop, _) {
+            // kembalikan status perubahan ke halaman daftar saat kembali
+            if (!didPop) {
+              Navigator.pop(context, _hasChanges);
+            }
+          },
+          child: Scaffold(
+            appBar: suppliersAppBar(
+              context,
+              username: activeUsername,
+              onAfterLogin: () {
+                if (mounted) setState(() {});
+              },
+            ),
+            bottomNavigationBar: const SupplierNavBar(),
+            body: _buildBody(supplier, isOwner),
           ),
-          actions: [
-            if (isOwner && supplier != null) ...[
-              IconButton(
-                tooltip: 'Ubah Profil',
-                icon: const Icon(Icons.edit_outlined),
-                onPressed: () => _openEditProfile(supplier),
-              ),
-              IconButton(
-                tooltip: 'Hapus Profil',
-                icon: const Icon(Icons.delete_outline),
-                onPressed: _isDeleting ? null : () => _confirmAndDelete(supplier),
-              ),
-            ],
-          ],
         ),
-        body: _buildBody(supplier, isOwner),
       ),
     );
   }
@@ -222,7 +228,11 @@ class _SupplierDetailPageState extends State<SupplierDetailPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.error_outline, size: 48, color: Colors.red.shade600),
+              const Icon(
+                Icons.error_outline,
+                size: 48,
+                color: SupplierColors.red,
+              ),
               const SizedBox(height: 12),
               Text(_errorMessage!, textAlign: TextAlign.center),
               const SizedBox(height: 16),
@@ -238,231 +248,183 @@ class _SupplierDetailPageState extends State<SupplierDetailPage> {
 
     if (supplier == null) return const SizedBox.shrink();
 
-    final badgeBg = supplier.isVerified
-        ? WrapUpColors.lime
-        : Colors.grey.shade200;
-    final badgeFg = supplier.isVerified
-        ? WrapUpColors.navy
-        : Colors.grey.shade700;
-
     return RefreshIndicator(
       onRefresh: _fetchSupplierDetail,
-      child: SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
+        children: [
+          SupplierBackRow(
+            label: 'Daftar Supplier',
+            onTap: () => Navigator.pop(context, _hasChanges),
+          ),
+          const SizedBox(height: 10),
+          // kartu identitas sesuai desain figma detail supplier
+          SupplierGlowCard(
+            radius: 28,
+            border: 3,
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SupplierVerifiedBadge(
+                  isVerified: supplier.isVerified,
+                  label: supplier.isVerified
+                      ? 'Terverifikasi'
+                      : 'Belum Verifikasi',
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  supplier.businessName,
+                  style: const TextStyle(
+                    fontFamily: suppliersFont,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    color: SupplierColors.ink,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Center(
-                      child: Container(
-                        width: 88,
-                        height: 88,
-                        decoration: BoxDecoration(
-                          color: WrapUpColors.green.withValues(alpha: 0.12),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.storefront_outlined,
-                          size: 46,
-                          color: WrapUpColors.green,
-                        ),
+                    const Padding(
+                      padding: EdgeInsets.only(top: 1),
+                      child: Icon(
+                        Icons.location_on,
+                        size: 14,
+                        color: Color(0xFFE53935),
                       ),
                     ),
-                    const SizedBox(height: 16),
-                    Center(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 5,
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        supplier.locationLabel,
+                        style: const TextStyle(
+                          fontFamily: suppliersFont,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: SupplierColors.muted,
                         ),
-                        decoration: BoxDecoration(
-                          color: badgeBg,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              supplier.isVerified
-                                  ? Icons.verified_outlined
-                                  : Icons.schedule_outlined,
-                              size: 15,
-                              color: badgeFg,
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              supplier.verificationLabel,
-                              style: TextStyle(
-                                color: badgeFg,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      supplier.businessName,
-                      style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: WrapUpColors.navy,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.person_outline,
-                          size: 16,
-                          color: Colors.grey.shade600,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          '@${supplier.username}',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: Colors.grey.shade700,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const Divider(height: 28),
-                    _InfoRow(
-                      icon: Icons.map_outlined,
-                      label: 'Provinsi',
-                      value: supplier.province.isNotEmpty
-                          ? supplier.province
-                          : '-',
-                    ),
-                    const SizedBox(height: 12),
-                    _InfoRow(
-                      icon: Icons.location_city_outlined,
-                      label: 'Kota / Kabupaten',
-                      value: supplier.city.isNotEmpty ? supplier.city : '-',
-                    ),
-                    const SizedBox(height: 12),
-                    _InfoRow(
-                      icon: Icons.place_outlined,
-                      label: 'Alamat Lengkap',
-                      value: supplier.address.isNotEmpty
-                          ? supplier.address
-                          : '-',
-                    ),
-                    const Divider(height: 28),
-                    const Text(
-                      'Deskripsi Usaha',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: WrapUpColors.navy,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      supplier.description.isNotEmpty
-                          ? supplier.description
-                          : 'Belum ada deskripsi usaha.',
-                      style: TextStyle(
-                        fontSize: 14,
-                        height: 1.5,
-                        color: Colors.grey.shade800,
                       ),
                     ),
                   ],
                 ),
-              ),
+                const SizedBox(height: 10),
+                const Text(
+                  'Alamat Lengkap',
+                  style: TextStyle(
+                    fontFamily: suppliersFont,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w500,
+                    color: SupplierColors.muted,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  supplier.address.isNotEmpty ? supplier.address : '-',
+                  style: const TextStyle(
+                    fontFamily: suppliersFont,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: SupplierColors.ink,
+                  ),
+                ),
+              ],
             ),
-            if (isOwner) ...[
-              const SizedBox(height: 16),
-              Row(
+          ),
+          const SizedBox(height: 12),
+          // kartu deskripsi dan tombol lihat ulasan sesuai figma
+          SupplierGlowCard(
+            radius: 28,
+            border: 3,
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Deskripsi',
+                  style: TextStyle(
+                    fontFamily: suppliersFont,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: SupplierColors.ink,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  supplier.description.isNotEmpty
+                      ? supplier.description
+                      : 'Belum ada deskripsi usaha.',
+                  style: const TextStyle(
+                    fontFamily: suppliersFont,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    height: 1.5,
+                    color: SupplierColors.ink,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: () => _openReviews(supplier),
+                  icon: const Icon(Icons.auto_awesome, size: 15),
+                  label: const Text('Lihat Ulasan'),
+                ),
+              ],
+            ),
+          ),
+          if (isOwner) ...[
+            const SizedBox(height: 12),
+            SupplierGlowCard(
+              radius: 28,
+              border: 3,
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        side: const BorderSide(color: WrapUpColors.navy),
-                        foregroundColor: WrapUpColors.navy,
-                      ),
-                      onPressed: () => _openEditProfile(supplier),
-                      icon: const Icon(Icons.edit_outlined),
-                      label: const Text('Ubah Profil'),
+                  const Text(
+                    'Kelola Profil Anda',
+                    style: TextStyle(
+                      fontFamily: suppliersFont,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: SupplierColors.ink,
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        backgroundColor: Colors.red.shade700,
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => _openEditProfile(supplier),
+                          icon: const Icon(Icons.edit_outlined, size: 16),
+                          label: const Text('Ubah Profil'),
+                        ),
                       ),
-                      onPressed: _isDeleting
-                          ? null
-                          : () => _confirmAndDelete(supplier),
-                      icon: const Icon(Icons.delete_outline),
-                      label: Text(
-                        _isDeleting ? 'Menghapus...' : 'Hapus Profil',
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: SupplierColors.red,
+                            side: const BorderSide(color: SupplierColors.red),
+                          ),
+                          onPressed: _isDeleting
+                              ? null
+                              : () => _confirmAndDelete(supplier),
+                          icon: const Icon(Icons.delete_outline, size: 16),
+                          label: Text(
+                            _isDeleting ? 'Menghapus...' : 'Hapus Profil',
+                          ),
+                        ),
                       ),
-                    ),
+                    ],
                   ),
                 ],
               ),
-            ],
+            ),
           ],
-        ),
+          const SizedBox(height: 18),
+          const SupplierFooter(),
+        ],
       ),
-    );
-  }
-}
-
-class _InfoRow extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final String value;
-
-  const _InfoRow({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, size: 20, color: WrapUpColors.green),
-        const SizedBox(width: 10),
-        SizedBox(
-          width: 124,
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 13,
-              color: Colors.grey.shade600,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ),
-        Expanded(
-          child: Text(
-            value,
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: Colors.black87,
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

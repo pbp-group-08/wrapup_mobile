@@ -6,6 +6,7 @@ import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 import 'package:wrapup_mobile/models/supplier.dart';
 import 'package:wrapup_mobile/screens/login_page.dart';
+import 'package:wrapup_mobile/screens/reviews_page.dart';
 import 'package:wrapup_mobile/screens/supplier_detail_page.dart';
 import 'package:wrapup_mobile/screens/supplier_profile_page.dart';
 import 'package:wrapup_mobile/screens/suppliers_page.dart';
@@ -87,7 +88,10 @@ void main() {
       expect(supplier.user, 12);
       expect(supplier.username, 'kraft_nusantara');
       expect(supplier.businessName, 'Kraft Nusantara');
-      expect(supplier.description, 'Produsen kemasan kertas daur ulang food grade.');
+      expect(
+        supplier.description,
+        'Produsen kemasan kertas daur ulang food grade.',
+      );
       expect(supplier.province, 'Jawa Barat');
       expect(supplier.city, 'Bekasi');
       expect(supplier.address, 'Jl. Kemasan Hijau No. 10');
@@ -139,14 +143,15 @@ void main() {
       expect(find.text('Kraft Nusantara'), findsOneWidget);
       expect(find.text('Bekasi, Jawa Barat'), findsOneWidget);
       expect(find.text('Terverifikasi'), findsOneWidget);
-      expect(find.text('@kraft_nusantara'), findsOneWidget);
+      expect(find.text('Detail Profil'), findsOneWidget);
+      expect(find.text('Ulasan'), findsOneWidget);
 
-      await tester.tap(find.text('Kraft Nusantara'));
+      await tester.tap(find.text('Detail Profil'));
       expect(tapped, isTrue);
     });
 
     testWidgets(
-      'SuppliersPage memuat daftar dari API dan menyembunyikan tombol Kelola Profil untuk non-supplier',
+      'SuppliersPage memuat daftar dari API dan menyembunyikan tombol Kelola Profil Saya untuk non-supplier',
       (tester) async {
         final request = FakeSupplierRequest({
           '/suppliers/api/': (_) => {
@@ -157,16 +162,17 @@ void main() {
         await tester.pumpWidget(_wrap(request, const SuppliersPage()));
         await tester.pumpAndSettle();
 
-        expect(find.text('Daftar Pemasok'), findsOneWidget);
+        expect(find.text('Daftar Supplier'), findsOneWidget);
         expect(find.text('Kraft Nusantara'), findsOneWidget);
         expect(find.text('Bambu Lestari'), findsOneWidget);
-        expect(find.text('Kelola Profil'), findsNothing);
+        expect(find.text('Belum Verifikasi'), findsOneWidget);
+        expect(find.text('Kelola Profil Saya'), findsNothing);
         expect(request.fetched, contains('/suppliers/api/'));
       },
     );
 
     testWidgets(
-      'SuppliersPage menampilkan tombol Kelola Profil untuk akun SUPPLIER',
+      'SuppliersPage menampilkan tombol Kelola Profil Saya untuk akun SUPPLIER',
       (tester) async {
         final request = FakeSupplierRequest(
           {
@@ -175,27 +181,39 @@ void main() {
                 },
           },
           isLoggedIn: true,
-          userData: {'id': 12, 'username': 'kraft_nusantara', 'role': 'SUPPLIER'},
+          userData: {
+            'id': 12,
+            'username': 'kraft_nusantara',
+            'role': 'SUPPLIER',
+          },
         );
 
         await tester.pumpWidget(_wrap(request, const SuppliersPage()));
         await tester.pumpAndSettle();
 
-        expect(find.text('Kelola Profil'), findsOneWidget);
+        expect(find.text('Kelola Profil Saya'), findsOneWidget);
         expect(find.byType(FloatingActionButton), findsOneWidget);
       },
     );
 
     testWidgets(
-      'SupplierDetailPage menampilkan detail pemasok dan aksi edit untuk pemilik',
+      'SupplierDetailPage menampilkan detail pemasok, tombol Lihat Ulasan, dan aksi edit untuk pemilik',
       (tester) async {
         final supplier = Supplier.fromJson(sampleSupplierJson);
         final request = FakeSupplierRequest(
           {
             '/suppliers/api/3/': (_) => sampleSupplierJson,
+            '/suppliers/api/': (_) => {
+                  'results': [sampleSupplierJson],
+                },
+            '/reviews/api/': (_) => {'results': []},
           },
           isLoggedIn: true,
-          userData: {'id': 12, 'username': 'kraft_nusantara', 'role': 'SUPPLIER'},
+          userData: {
+            'id': 12,
+            'username': 'kraft_nusantara',
+            'role': 'SUPPLIER',
+          },
         );
 
         await tester.pumpWidget(
@@ -209,11 +227,18 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Detail Pemasok'), findsOneWidget);
+        expect(find.text('Daftar Supplier'), findsOneWidget);
         expect(find.text('Kraft Nusantara'), findsOneWidget);
         expect(find.text('Jl. Kemasan Hijau No. 10'), findsOneWidget);
+        expect(find.text('Lihat Ulasan'), findsOneWidget);
         expect(find.text('Ubah Profil'), findsOneWidget);
         expect(find.text('Hapus Profil'), findsOneWidget);
+
+        await tester.ensureVisible(find.text('Lihat Ulasan'));
+        await tester.tap(find.text('Lihat Ulasan'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ReviewsPage), findsOneWidget);
       },
     );
 
@@ -242,32 +267,35 @@ void main() {
         await tester.pumpWidget(_wrap(request, const SupplierProfilePage()));
         await tester.pumpAndSettle();
 
-        expect(find.text('Buat Profil Pemasok'), findsOneWidget);
+        expect(find.text('Buat Profil Supplier'), findsOneWidget);
         expect(find.text('Nama Usaha *'), findsOneWidget);
         expect(find.text('Buat Profil'), findsOneWidget);
 
         await tester.enterText(
-          find.widgetWithText(TextFormField, 'Nama Usaha *'),
+          find.byKey(const ValueKey('field_business_name')),
           'Mendong Jaya',
         );
         await tester.enterText(
-          find.widgetWithText(TextFormField, 'Deskripsi Usaha *'),
+          find.byKey(const ValueKey('field_description')),
           'Kemasan serat mendong.',
         );
         await tester.enterText(
-          find.widgetWithText(TextFormField, 'Provinsi *'),
+          find.byKey(const ValueKey('field_province')),
           'Jawa Tengah',
         );
         await tester.enterText(
-          find.widgetWithText(TextFormField, 'Kota / Kabupaten *'),
+          find.byKey(const ValueKey('field_city')),
           'Solo',
         );
         await tester.enterText(
-          find.widgetWithText(TextFormField, 'Alamat Lengkap *'),
+          find.byKey(const ValueKey('field_address')),
           'Jl. Slamet Riyadi No. 1',
         );
 
+        await tester.drag(find.byType(ListView), const Offset(0, -400));
+        await tester.pumpAndSettle();
         await tester.ensureVisible(find.text('Buat Profil'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Buat Profil'));
         await tester.pumpAndSettle();
 
@@ -281,7 +309,11 @@ void main() {
         final request = FakeSupplierRequest(
           {},
           isLoggedIn: true,
-          userData: {'id': 12, 'username': 'kraft_nusantara', 'role': 'SUPPLIER'},
+          userData: {
+            'id': 12,
+            'username': 'kraft_nusantara',
+            'role': 'SUPPLIER',
+          },
         );
 
         await tester.pumpWidget(_wrap(request, const LoginPage()));
@@ -290,7 +322,30 @@ void main() {
         expect(find.text('Akun Saya'), findsOneWidget);
         expect(find.text('Masuk sebagai kraft_nusantara'), findsOneWidget);
         expect(find.text('Keluar'), findsOneWidget);
-        expect(find.text('Masuk ke Akun'), findsNothing);
+        expect(find.widgetWithText(FilledButton, 'Masuk'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'LoginPage menampilkan field figma untuk masuk dan daftar akun',
+      (tester) async {
+        final request = FakeSupplierRequest({});
+
+        await tester.pumpWidget(_wrap(request, const LoginPage()));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Username *'), findsOneWidget);
+        expect(find.text('Password *'), findsOneWidget);
+        expect(find.widgetWithText(FilledButton, 'Masuk'), findsOneWidget);
+        expect(find.text('Belum punya akun? Daftar'), findsOneWidget);
+
+        await tester.tap(find.text('Belum punya akun? Daftar'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Daftar Akun'), findsOneWidget);
+        expect(find.text('Email'), findsOneWidget);
+        expect(find.text('Peran *'), findsOneWidget);
+        expect(find.text('Ulangi Password *'), findsOneWidget);
       },
     );
   });

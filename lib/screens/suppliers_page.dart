@@ -4,12 +4,13 @@ import 'package:provider/provider.dart';
 
 import '../config.dart';
 import '../models/supplier.dart';
-import '../theme.dart';
 import '../widgets/app_drawer.dart';
+import 'reviews_page.dart';
 import 'supplier_detail_page.dart';
 import 'supplier_profile_page.dart';
+import 'suppliers_style.dart';
 
-/// halaman daftar pemasok dari endpoint /suppliers/api/.
+/// halaman daftar pemasok dari endpoint `/suppliers/api/`.
 class SuppliersPage extends StatefulWidget {
   const SuppliersPage({super.key});
 
@@ -19,7 +20,6 @@ class SuppliersPage extends StatefulWidget {
 
 class _SuppliersPageState extends State<SuppliersPage> {
   final _searchController = TextEditingController();
-  final _locationController = TextEditingController();
 
   bool _verifiedOnly = false;
   late Future<List<Supplier>> _suppliersFuture;
@@ -33,26 +33,15 @@ class _SuppliersPageState extends State<SuppliersPage> {
   @override
   void dispose() {
     _searchController.dispose();
-    _locationController.dispose();
     super.dispose();
   }
 
   String _buildSuppliersUrl() {
-    final params = <String, String>{};
-    final query = _searchController.text.trim();
-    final location = _locationController.text.trim();
-    if (query.isNotEmpty) {
-      params['q'] = query;
-    }
-    if (location.isNotEmpty) {
-      params['location'] = location;
-    }
-    if (_verifiedOnly) {
-      params['verified_only'] = 'true';
-    }
     final base = apiUrl('/suppliers/api/');
-    if (params.isEmpty) return base;
-    return Uri.parse(base).replace(queryParameters: params).toString();
+    if (!_verifiedOnly) return base;
+    return Uri.parse(
+      base,
+    ).replace(queryParameters: {'verified_only': 'true'}).toString();
   }
 
   Future<List<Supplier>> _fetchSuppliers() async {
@@ -67,19 +56,14 @@ class _SuppliersPageState extends State<SuppliersPage> {
         .toList();
   }
 
-  void _applyFilters() {
-    setState(() {
-      _suppliersFuture = _fetchSuppliers();
-    });
-  }
-
-  void _resetFilters() {
-    _searchController.clear();
-    _locationController.clear();
-    setState(() {
-      _verifiedOnly = false;
-      _suppliersFuture = _fetchSuppliers();
-    });
+  List<Supplier> _filterLocally(List<Supplier> all) {
+    final query = _searchController.text.trim().toLowerCase();
+    if (query.isEmpty) return all;
+    return all.where((s) {
+      return s.businessName.toLowerCase().contains(query) ||
+          s.city.toLowerCase().contains(query) ||
+          s.province.toLowerCase().contains(query);
+    }).toList();
   }
 
   Future<void> _refresh() async {
@@ -90,10 +74,14 @@ class _SuppliersPageState extends State<SuppliersPage> {
     await next.catchError((_) => <Supplier>[]);
   }
 
+  void _resetFilters() {
+    _searchController.clear();
+    _verifiedOnly = false;
+    _refresh();
+  }
+
   bool get _hasActiveFilters =>
-      _searchController.text.trim().isNotEmpty ||
-      _locationController.text.trim().isNotEmpty ||
-      _verifiedOnly;
+      _searchController.text.trim().isNotEmpty || _verifiedOnly;
 
   Future<void> _openDetail(Supplier supplier) async {
     final changed = await Navigator.push<bool>(
@@ -111,6 +99,15 @@ class _SuppliersPageState extends State<SuppliersPage> {
     }
   }
 
+  Future<void> _openReviews(Supplier supplier) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ReviewsPage(initialSupplierId: supplier.id),
+      ),
+    );
+  }
+
   Future<void> _openMyProfile() async {
     final changed = await Navigator.push<bool>(
       context,
@@ -125,149 +122,262 @@ class _SuppliersPageState extends State<SuppliersPage> {
   @override
   Widget build(BuildContext context) {
     final request = context.read<CookieRequest>();
+    final activeUsername = request.loggedIn
+        ? request.jsonData['username']?.toString()
+        : null;
     final isSupplier =
         request.loggedIn &&
         request.jsonData['role']?.toString().toUpperCase() == 'SUPPLIER';
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Daftar Pemasok')),
-      drawer: const AppDrawer(),
-      floatingActionButton: isSupplier
-          ? FloatingActionButton.extended(
-              backgroundColor: WrapUpColors.green,
-              foregroundColor: Colors.white,
-              icon: const Icon(Icons.storefront_outlined),
-              label: const Text('Kelola Profil'),
-              onPressed: _openMyProfile,
-            )
-          : null,
-      body: Column(
-        children: [
-          Container(
-            color: Colors.white,
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                TextField(
-                  controller: _searchController,
-                  textInputAction: TextInputAction.search,
-                  decoration: InputDecoration(
-                    hintText: 'Cari nama usaha...',
-                    prefixIcon: const Icon(Icons.search),
-                    isDense: true,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
+    return Theme(
+      data: suppliersTheme(context),
+      child: Builder(
+        builder: (context) => Scaffold(
+          appBar: suppliersAppBar(
+            context,
+            username: activeUsername,
+            onAfterLogin: () {
+              if (mounted) _refresh();
+            },
+          ),
+          drawer: const AppDrawer(),
+          bottomNavigationBar: const SupplierNavBar(atList: true),
+          floatingActionButton: isSupplier
+              ? FloatingActionButton.extended(
+                  backgroundColor: SupplierColors.ink,
+                  foregroundColor: Colors.white,
+                  elevation: 6,
+                  shape: const StadiumBorder(),
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text(
+                    'Kelola Profil Saya',
+                    style: TextStyle(
+                      fontFamily: suppliersFont,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
                     ),
-                    suffixIcon: _searchController.text.isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(Icons.clear),
-                            onPressed: () {
-                              _searchController.clear();
-                              _applyFilters();
-                            },
-                          )
-                        : null,
                   ),
-                  onChanged: (_) => setState(() {}),
-                  onSubmitted: (_) => _applyFilters(),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _locationController,
-                  textInputAction: TextInputAction.search,
-                  decoration: InputDecoration(
-                    hintText: 'Filter provinsi atau kota...',
-                    prefixIcon: const Icon(Icons.location_on_outlined),
-                    isDense: true,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    suffixIcon: _locationController.text.isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(Icons.clear),
-                            onPressed: () {
-                              _locationController.clear();
-                              _applyFilters();
-                            },
-                          )
-                        : null,
+                  onPressed: _openMyProfile,
+                )
+              : null,
+          body: FutureBuilder<List<Supplier>>(
+            future: _suppliersFuture,
+            builder: (context, snapshot) {
+              final loading =
+                  snapshot.connectionState != ConnectionState.done;
+              final allSuppliers = snapshot.data ?? const <Supplier>[];
+              final suppliers = _filterLocally(allSuppliers);
+
+              return RefreshIndicator(
+                onRefresh: _refresh,
+                child: ListView(
+                  padding: EdgeInsets.only(
+                    top: 6,
+                    bottom: isSupplier ? 92 : 24,
                   ),
-                  onChanged: (_) => setState(() {}),
-                  onSubmitted: (_) => _applyFilters(),
-                ),
-                const SizedBox(height: 10),
-                Row(
                   children: [
-                    FilterChip(
-                      label: const Text('Terverifikasi saja'),
-                      selected: _verifiedOnly,
-                      selectedColor: WrapUpColors.lime,
-                      checkmarkColor: WrapUpColors.navy,
-                      onSelected: (selected) {
-                        _verifiedOnly = selected;
-                        _applyFilters();
-                      },
+                    const _SuppliersHero(),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                      child: TextField(
+                        controller: _searchController,
+                        textInputAction: TextInputAction.search,
+                        onChanged: (_) => setState(() {}),
+                        decoration: supplierFieldDecoration(
+                          hint: 'Cari nama atau lokasi supplier',
+                          prefixIcon: Padding(
+                            padding: const EdgeInsets.only(left: 14, right: 9),
+                            child: Image.asset(
+                              'assets/groupbuy/search.png',
+                              width: 18,
+                              height: 18,
+                              color: SupplierColors.ink,
+                            ),
+                          ),
+                          suffixIcon: _searchController.text.isNotEmpty
+                              ? IconButton(
+                                  icon: const Icon(Icons.clear, size: 18),
+                                  onPressed: () {
+                                    _searchController.clear();
+                                    setState(() {});
+                                  },
+                                )
+                              : null,
+                        ).copyWith(
+                          prefixIconConstraints: const BoxConstraints(),
+                        ),
+                      ),
                     ),
-                    const Spacer(),
-                    if (_hasActiveFilters)
-                      TextButton(
-                        onPressed: _resetFilters,
-                        child: const Text('Reset'),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            SupplierChip(
+                              label: 'Semua',
+                              selected: !_verifiedOnly,
+                              onTap: () {
+                                if (!_verifiedOnly) return;
+                                _verifiedOnly = false;
+                                _refresh();
+                              },
+                            ),
+                            const SizedBox(width: 8),
+                            SupplierChip(
+                              label: 'Terverifikasi',
+                              selected: _verifiedOnly,
+                              onTap: () {
+                                if (_verifiedOnly) return;
+                                _verifiedOnly = true;
+                                _refresh();
+                              },
+                            ),
+                          ],
+                        ),
                       ),
-                    FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: WrapUpColors.navy,
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+                      child: Row(
+                        children: [
+                          const Expanded(
+                            child: Text(
+                              'Daftar Supplier',
+                              style: TextStyle(
+                                fontFamily: suppliersFont,
+                                color: SupplierColors.blueHeading,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          if (!loading && !snapshot.hasError)
+                            Text(
+                              '${suppliers.length} supplier',
+                              style: const TextStyle(
+                                fontFamily: suppliersFont,
+                                color: SupplierColors.muted,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                        ],
                       ),
-                      onPressed: _applyFilters,
-                      child: const Text('Cari'),
+                    ),
+                    if (loading)
+                      const Padding(
+                        padding: EdgeInsets.all(32),
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    else if (snapshot.hasError)
+                      _StatusMessage(
+                        icon: Icons.cloud_off,
+                        text: 'Gagal memuat daftar pemasok.\n${snapshot.error}',
+                        onRetry: _refresh,
+                      )
+                    else if (suppliers.isEmpty)
+                      _EmptySuppliers(
+                        hasActiveFilters: _hasActiveFilters,
+                        onReset: _resetFilters,
+                        onRetry: _refresh,
+                      )
+                    else
+                      for (final supplier in suppliers)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                          child: SupplierCard(
+                            supplier: supplier,
+                            onTap: () => _openDetail(supplier),
+                            onReviewsTap: () => _openReviews(supplier),
+                          ),
+                        ),
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
+                      child: SupplierFooter(),
                     ),
                   ],
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SuppliersHero extends StatelessWidget {
+  const _SuppliersHero();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(26),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFEEFBC2), Color(0xFFC8E7F4)],
+        ),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: SupplierColors.ink),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: const Text(
+                    'Supplier',
+                    style: TextStyle(
+                      fontFamily: suppliersFont,
+                      color: SupplierColors.ink,
+                      fontSize: 10,
+                      height: 1.4,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Temukan supplier kemasan ramah lingkungan',
+                  style: TextStyle(
+                    fontFamily: suppliersFont,
+                    color: SupplierColors.ink,
+                    fontSize: 20,
+                    height: 1.2,
+                    letterSpacing: -0.6,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ],
             ),
           ),
-          const Divider(height: 1),
-          Expanded(
-            child: FutureBuilder<List<Supplier>>(
-              future: _suppliersFuture,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState != ConnectionState.done) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                if (snapshot.hasError) {
-                  return _StatusMessage(
-                    icon: Icons.cloud_off,
-                    text: 'Gagal memuat daftar pemasok.\n${snapshot.error}',
-                    onRetry: _refresh,
-                  );
-                }
-                final suppliers = snapshot.data ?? const [];
-                if (suppliers.isEmpty) {
-                  return _StatusMessage(
-                    icon: Icons.storefront_outlined,
-                    text: _hasActiveFilters
-                        ? 'Tidak ada pemasok yang cocok dengan filter.'
-                        : 'Belum ada pemasok terdaftar.',
-                    onRetry: _refresh,
-                  );
-                }
-                return RefreshIndicator(
-                  onRefresh: _refresh,
-                  child: ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
-                    itemCount: suppliers.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 12),
-                    itemBuilder: (_, index) {
-                      final supplier = suppliers[index];
-                      return SupplierCard(
-                        supplier: supplier,
-                        onTap: () => _openDetail(supplier),
-                      );
-                    },
-                  ),
-                );
-              },
+          const SizedBox(width: 12),
+          Container(
+            width: 68,
+            height: 68,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+            ),
+            child: Image.asset(
+              'assets/groupbuy/tab-supplier.png',
+              width: 36,
+              height: 36,
+              color: SupplierColors.ink,
             ),
           ),
         ],
@@ -276,165 +386,186 @@ class _SuppliersPageState extends State<SuppliersPage> {
   }
 }
 
-/// kartu ringkas pemasok untuk daftar.
+/// kartu ringkas pemasok sesuai desain figma.
 class SupplierCard extends StatelessWidget {
   final Supplier supplier;
   final VoidCallback? onTap;
+  final VoidCallback? onReviewsTap;
 
   const SupplierCard({
     super.key,
     required this.supplier,
     this.onTap,
+    this.onReviewsTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final badgeBg = supplier.isVerified
-        ? WrapUpColors.lime
-        : Colors.grey.shade200;
-    final badgeFg = supplier.isVerified
-        ? WrapUpColors.navy
-        : Colors.grey.shade700;
-
-    return Card(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return SupplierGlowCard(
+      onTap: onTap,
+      radius: 28,
+      border: 3,
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: WrapUpColors.green.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Icon(
-                      Icons.storefront_outlined,
-                      color: WrapUpColors.green,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      supplier.businessName,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: WrapUpColors.navy,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: badgeBg,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          supplier.isVerified
-                              ? Icons.verified_outlined
-                              : Icons.schedule_outlined,
-                          size: 13,
-                          color: badgeFg,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          supplier.verificationLabel,
-                          style: TextStyle(
-                            color: badgeFg,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              // tampilkan lokasi pada baris penuh agar nama provinsi panjang tidak terpotong
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    Icons.location_on_outlined,
-                    size: 16,
-                    color: Colors.grey.shade600,
-                  ),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: Text(
-                      supplier.locationLabel,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.bodySmall?.copyWith(
-                        color: Colors.grey.shade700,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              if (supplier.description.trim().isNotEmpty) ...[
-                const SizedBox(height: 12),
-                Text(
-                  supplier.description,
+              Expanded(
+                child: Text(
+                  supplier.businessName,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: textTheme.bodyMedium?.copyWith(
-                    color: Colors.grey.shade800,
+                  style: const TextStyle(
+                    fontFamily: suppliersFont,
+                    color: SupplierColors.ink,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
-              ],
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Icon(
-                    Icons.person_outline,
-                    size: 14,
-                    color: Colors.grey.shade600,
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    '@${supplier.username}',
-                    style: textTheme.bodySmall?.copyWith(
-                      color: Colors.grey.shade600,
-                    ),
-                  ),
-                  const Spacer(),
-                  const Text(
-                    'Lihat detail',
-                    style: TextStyle(
-                      color: WrapUpColors.green,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(width: 2),
-                  const Icon(
-                    Icons.chevron_right,
-                    size: 16,
-                    color: WrapUpColors.green,
-                  ),
-                ],
+              ),
+              const SizedBox(width: 8),
+              SupplierVerifiedBadge(
+                isVerified: supplier.isVerified,
+                label: supplier.isVerified
+                    ? 'Terverifikasi'
+                    : 'Belum Verifikasi',
               ),
             ],
           ),
-        ),
+          const SizedBox(height: 8),
+          // tampilkan lokasi pada baris penuh agar provinsi panjang tidak terpotong
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Padding(
+                padding: EdgeInsets.only(top: 1),
+                child: Icon(
+                  Icons.location_on,
+                  size: 13,
+                  color: Color(0xFFE53935),
+                ),
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  supplier.locationLabel,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontFamily: suppliersFont,
+                    color: SupplierColors.muted,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (supplier.description.trim().isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              supplier.description,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontFamily: suppliersFont,
+                color: SupplierColors.ink,
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton(
+                  onPressed: onTap,
+                  child: const Text('Detail Profil'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                onPressed: onReviewsTap ?? onTap,
+                icon: const Icon(Icons.auto_awesome, size: 14),
+                label: const Text('Ulasan'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EmptySuppliers extends StatelessWidget {
+  final bool hasActiveFilters;
+  final VoidCallback onReset;
+  final Future<void> Function() onRetry;
+
+  const _EmptySuppliers({
+    required this.hasActiveFilters,
+    required this.onReset,
+    required this.onRetry,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(32, 24, 32, 12),
+      child: Column(
+        children: [
+          Container(
+            width: 96,
+            height: 96,
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFFEEFBC2), Color(0xFFC8E7F4)],
+              ),
+            ),
+            child: const Icon(
+              Icons.storefront_outlined,
+              size: 40,
+              color: SupplierColors.ink,
+            ),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            hasActiveFilters
+                ? 'Tidak ada supplier yang cocok'
+                : 'Belum ada supplier terdaftar',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontFamily: suppliersFont,
+              color: SupplierColors.ink,
+              fontSize: 17,
+              letterSpacing: -0.4,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            hasActiveFilters
+                ? 'Ubah kata kunci atau reset filter untuk melihat semua supplier.'
+                : 'Tarik layar ke bawah untuk memuat ulang data supplier.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontFamily: suppliersFont,
+              color: SupplierColors.muted,
+              fontSize: 12,
+            ),
+          ),
+          const SizedBox(height: 14),
+          OutlinedButton(
+            onPressed: hasActiveFilters ? onReset : onRetry,
+            child: Text(hasActiveFilters ? 'Reset filter' : 'Coba lagi'),
+          ),
+        ],
       ),
     );
   }
@@ -459,7 +590,7 @@ class _StatusMessage extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 48, color: WrapUpColors.navy),
+            Icon(icon, size: 48, color: SupplierColors.ink),
             const SizedBox(height: 12),
             Text(text, textAlign: TextAlign.center),
             const SizedBox(height: 12),
