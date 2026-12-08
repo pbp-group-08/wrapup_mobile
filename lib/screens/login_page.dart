@@ -406,6 +406,12 @@ class _LoginPageState extends State<LoginPage> {
                                 DropdownButtonFormField<String>(
                                   key: const ValueKey('auth_role'),
                                   initialValue: _selectedRole,
+                                  style: const TextStyle(
+                                    fontFamily: suppliersFont,
+                                    color: SupplierColors.ink,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
+                                  ),
                                   icon: const Icon(
                                     Icons.keyboard_arrow_down,
                                     color: SupplierColors.ink,
