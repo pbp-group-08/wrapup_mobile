@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../config.dart';
 import '../models/product.dart';
 import '../widgets/app_drawer.dart';
+import '../widgets/wrapup_sheets.dart';
 import 'catalog_style.dart';
 import 'groupbuy_page.dart';
 import 'product_form_page.dart';
@@ -127,26 +128,17 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     final product = _product;
     if (product == null || _isDeleting) return;
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Hapus Produk'),
-        content: Text('Yakin ingin menghapus "${product.name}" dari katalog?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: CatalogColors.red),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Hapus'),
-          ),
-        ],
-      ),
+    final confirmed = await showConfirmSheet(
+      context,
+      title: 'Hapus Produk?',
+      message: 'Yakin ingin menghapus "${product.name}" dari katalog?',
+      confirmLabel: 'Hapus Produk',
+      cancelLabel: 'Batal',
+      danger: true,
+      icon: Icons.delete_outline_rounded,
     );
 
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
 
     setState(() => _isDeleting = true);
     final request = context.read<CookieRequest>();
@@ -229,7 +221,10 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
 
   Widget _buildBody(Product? product, bool canManage) {
     if (_isLoading && product == null) {
-      return const Center(child: CircularProgressIndicator());
+      return const Padding(
+        padding: EdgeInsets.only(top: 24),
+        child: SkeletonCards(count: 2),
+      );
     }
 
     if (_errorMessage != null && product == null) {

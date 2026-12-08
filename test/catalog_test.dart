@@ -242,9 +242,15 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.textContaining('Piring Bagasse Ampas Tebu'), findsOneWidget);
+      expect(find.text('Piring Bagasse (Ampas Tebu)'), findsWidgets);
       expect(find.text('Rp12.500 / pcs'), findsOneWidget);
       expect(find.text('MOQ 1000'), findsOneWidget);
       expect(find.text('Detail & Program Patungan'), findsOneWidget);
+
+      // Pastikan chip MOQ rata kanan sejajar dengan badge Produk Anda.
+      final moqRight = tester.getTopRight(find.text('MOQ 1000')).dx;
+      final ownerRight = tester.getTopRight(find.text('Produk Anda')).dx;
+      expect((moqRight - ownerRight).abs(), lessThanOrEqualTo(4));
     });
 
     testWidgets('CatalogPage menyembunyikan tombol Tambah Produk untuk UMKM', (tester) async {
@@ -285,7 +291,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(OutlinedButton, 'Hapus'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Hapus'));
+      expect(find.text('Hapus Produk?'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Hapus Produk'));
       await tester.pumpAndSettle();
 
       expect(ownerReq.postedPaths, contains('/catalog/api/products/1/delete/'));
@@ -322,6 +329,11 @@ void main() {
 
       await tester.pumpWidget(_wrapCatalog(createReq, const ProductFormPage()));
       await tester.enterText(find.byType(TextFormField).at(0), 'Kotak Kraft');
+      await tester.tap(find.byKey(const ValueKey('material-field')));
+      await tester.pumpAndSettle();
+      expect(find.text('Pilih Material Kemasan'), findsOneWidget);
+      await tester.tap(find.text('Kertas Kraft Daur Ulang'));
+      await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField).at(1), '1500');
       await tester.enterText(find.byType(TextFormField).at(2), '100');
       await tester.enterText(find.byType(TextFormField).at(3), 'Kotak kraft ramah lingkungan');
@@ -332,6 +344,7 @@ void main() {
 
       expect(createReq.postedPaths, ['/catalog/api/products/create/']);
       expect(createReq.postedBodies.first['name'], 'Kotak Kraft');
+      expect(createReq.postedBodies.first['material_id'], 3);
     });
 
     testWidgets('ProductFormPage mengirim payload update ke endpoint DRF', (tester) async {

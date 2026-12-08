@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../config.dart';
 import '../models/product.dart';
 import '../widgets/app_drawer.dart';
+import '../widgets/wrapup_sheets.dart';
 import 'catalog_style.dart';
 
 /// Halaman form untuk menambah produk baru atau mengubah produk milik supplier.
@@ -210,29 +211,41 @@ class _ProductFormPageState extends State<ProductFormPage> {
                       ),
                       const SizedBox(height: 14),
                       const CatalogFieldLabel('Material Kemasan *'),
-                      DropdownButtonFormField<MaterialOption>(
+                      FormField<MaterialOption>(
                         initialValue: _selectedMaterial,
-                        isExpanded: true,
-                        icon: const Icon(Icons.unfold_more, size: 20),
-                        decoration: catalogFieldDecoration(
-                          hint: 'Pilih material',
-                        ),
-                        items: _materialOptions
-                            .map(
-                              (mat) => DropdownMenuItem<MaterialOption>(
-                                value: mat,
-                                child: Text(
-                                  mat.name,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
+                        builder: (field) => InkWell(
+                          key: const ValueKey('material-field'),
+                          borderRadius: BorderRadius.circular(999),
+                          onTap: () async {
+                            FocusScope.of(context).unfocus();
+                            final picked =
+                                await showPickerSheet<MaterialOption>(
+                              context,
+                              title: 'Pilih Material Kemasan',
+                              options: _materialOptions,
+                              selected: _selectedMaterial,
+                              labelOf: (m) => m.name,
+                            );
+                            if (picked == null || !mounted) return;
+                            setState(() => _selectedMaterial = picked);
+                            field.didChange(picked);
+                          },
+                          child: InputDecorator(
+                            decoration: catalogFieldDecoration(
+                              hint: 'Pilih material',
+                              suffixIcon: const Icon(
+                                Icons.unfold_more,
+                                size: 20,
                               ),
-                            )
-                            .toList(),
-                        onChanged: (val) {
-                          if (val != null) {
-                            setState(() => _selectedMaterial = val);
-                          }
-                        },
+                            ).copyWith(errorText: field.errorText),
+                            child: Text(
+                              _selectedMaterial.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.bodyLarge,
+                            ),
+                          ),
+                        ),
                       ),
                       const SizedBox(height: 14),
                       const CatalogFieldLabel('Harga (Rp) *'),
@@ -292,14 +305,7 @@ class _ProductFormPageState extends State<ProductFormPage> {
                       FilledButton(
                         onPressed: _isLoading ? null : _handleSubmit,
                         child: _isLoading
-                            ? const SizedBox(
-                                height: 18,
-                                width: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
+                            ? const LoadingDots(color: Colors.white)
                             : const Text('Simpan Produk'),
                       ),
                       const SizedBox(height: 10),
