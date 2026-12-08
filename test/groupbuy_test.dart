@@ -368,4 +368,22 @@ void main() {
       expect(find.textContaining('Sudah ada UMKM lain'), findsOneWidget);
     },
   );
+
+  testWidgets('Tombol Buat Kampanye muncul tanpa animasi', (tester) async {
+    usePhoneScreen(tester);
+    final request = FakeRequest({
+      '/auth/api/me/': (_) => umkm2,
+      '/groupbuy/api/campaigns/': (_) => {'results': []},
+    });
+
+    await tester.pumpWidget(wrap(request, const GroupbuyPage()));
+    final button = find.widgetWithText(FilledButton, 'Buat Kampanye');
+    for (var i = 0; i < 5 && button.evaluate().isEmpty; i++) {
+      await tester.pump();
+    }
+    final first = tester.getRect(button);
+    await tester.pumpAndSettle();
+
+    expect(first, tester.getRect(button));
+  });
 }

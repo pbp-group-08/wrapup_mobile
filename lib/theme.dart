@@ -11,6 +11,26 @@ class WrapUpColors {
 
 const _ink = Color(0xFF262626);
 
+/// Pindah halaman tanpa animasi.
+class _InstantTransitions extends PageTransitionsBuilder {
+  const _InstantTransitions();
+
+  @override
+  Duration get transitionDuration => Duration.zero;
+
+  @override
+  Duration get reverseTransitionDuration => Duration.zero;
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) => child;
+}
+
 ThemeData buildWrapUpTheme() {
   // Komponen bawaan (dialog, spinner, tarik-refresh, menu) memakai warna ini di
   // semua modul, supaya tidak ada rona hijau bawaan Material.
@@ -32,6 +52,12 @@ ThemeData buildWrapUpTheme() {
     useMaterial3: true,
     fontFamily: 'PlusJakartaSans',
     splashFactory: InkRipple.splashFactory,
+    pageTransitionsTheme: PageTransitionsTheme(
+      builders: {
+        for (final platform in TargetPlatform.values)
+          platform: const _InstantTransitions(),
+      },
+    ),
     dialogTheme: DialogThemeData(
       backgroundColor: Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),

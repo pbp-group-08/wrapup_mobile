@@ -125,9 +125,11 @@ class _GroupbuyPageState extends State<GroupbuyPage> {
           ),
           drawer: const AppDrawer(),
           bottomNavigationBar: const GroupbuyNavBar(atList: true),
+          // Slotnya selalu terisi: kalau null lalu muncul, Scaffold memutar dan
+          // memperbesar tombolnya.
           floatingActionButton: (_user?.isUmkm ?? false)
               ? _CreateButton(onTap: _openCreate)
-              : null,
+              : const SizedBox.shrink(),
           body: FutureBuilder<List<Campaign>>(
             future: _campaigns,
             builder: (context, snapshot) {
