@@ -55,7 +55,7 @@ class Need {
 
   bool get isFulfilled => status == 'FULFILLED';
 
-  String get statusLabel => isFulfilled ? 'Terpenuhi' : 'Mencari Supplier';
+  String get statusLabel => isFulfilled ? 'Terpenuhi' : 'Terbuka';
 
   String get formattedDate {
     final d = createdAt;

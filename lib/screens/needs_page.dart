@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 
 import '../config.dart';
 import '../models/need.dart';
-import '../theme.dart';
 import '../widgets/app_drawer.dart';
 import '../widgets/need_ui.dart';
 import 'login_page.dart';
@@ -70,7 +69,9 @@ class _NeedsPageState extends State<NeedsPage> {
 
   Future<void> _refresh() async {
     final next = _fetchNeeds();
-    setState(() => _needsFuture = next);
+    setState(() {
+      _needsFuture = next;
+    });
     await next.catchError((_) => <Need>[]);
   }
 
@@ -83,22 +84,28 @@ class _NeedsPageState extends State<NeedsPage> {
     if (!request.loggedIn) {
       final shouldLogin = await showDialog<bool>(
         context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Perlu Masuk'),
-          content: const Text(
-            'Anda harus masuk terlebih dahulu untuk memposting kebutuhan kemasan baru.',
+        builder: (ctx) => Theme(
+          data: needTheme(ctx),
+          child: AlertDialog(
+            backgroundColor: Colors.white,
+            title: const Text('Perlu Masuk'),
+            content: const Text(
+              'Anda harus masuk terlebih dahulu untuk memposting kebutuhan kemasan baru.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Batal'),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: NeedUiColors.ink,
+                ),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Masuk'),
+              ),
+            ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Batal'),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: WrapUpColors.green),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Masuk'),
-            ),
-          ],
         ),
       );
 
@@ -125,93 +132,107 @@ class _NeedsPageState extends State<NeedsPage> {
   Widget build(BuildContext context) {
     final request = context.watch<CookieRequest>();
     final isLoggedIn = request.loggedIn;
+    final username =
+        isLoggedIn ? request.jsonData['username']?.toString() ?? '' : null;
 
-    return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        title: const Text(
-          'Papan Kebutuhan',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-      ),
-      drawer: const AppDrawer(),
-      body: RefreshIndicator(
-        onRefresh: _refresh,
-        child: FutureBuilder<List<Need>>(
-          future: _needsFuture,
-          builder: (context, snapshot) {
-            final needs = snapshot.data ?? [];
-            final isLoading =
-                snapshot.connectionState == ConnectionState.waiting &&
-                    !snapshot.hasData;
-            final hasError = snapshot.hasError && !snapshot.hasData;
+    return Theme(
+      data: needTheme(context),
+      child: Builder(
+        builder: (context) => Scaffold(
+          appBar: needAppBar(
+            context,
+            username: username,
+            onAfterLogin: _refresh,
+          ),
+          drawer: const AppDrawer(),
+          bottomNavigationBar: const NeedNavBar(atList: true),
+          body: RefreshIndicator(
+            onRefresh: _refresh,
+            child: FutureBuilder<List<Need>>(
+              future: _needsFuture,
+              builder: (context, snapshot) {
+                final needs = snapshot.data ?? [];
+                final isLoading =
+                    snapshot.connectionState == ConnectionState.waiting &&
+                        !snapshot.hasData;
+                final hasError = snapshot.hasError && !snapshot.hasData;
 
-            return ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 92),
-              children: [
-                _buildHeroBanner(),
-                const SizedBox(height: 12),
-                _buildSearchBar(),
-                const SizedBox(height: 12),
-                _buildFilterChips(isLoggedIn),
-                const SizedBox(height: 14),
-                _buildListHeader(isLoading ? null : needs.length),
-                const SizedBox(height: 12),
-                if (isLoading)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 48),
-                    child: Center(child: CircularProgressIndicator()),
-                  )
-                else if (hasError)
-                  _Message(
-                    icon: Icons.cloud_off,
-                    text: 'Gagal memuat kebutuhan.\n${snapshot.error}',
-                    onRetry: _refresh,
-                  )
-                else if (needs.isEmpty)
-                  _Message(
-                    icon: Icons.inbox_outlined,
-                    text: _onlyMine
-                        ? 'Anda belum memiliki postingan kebutuhan.'
-                        : 'Belum ada kebutuhan yang diposting.',
-                    onRetry: _refresh,
-                  )
-                else
-                  for (var i = 0; i < needs.length; i++) ...[
-                    NeedCard(
-                      need: needs[i],
-                      onTap: () async {
-                        final updated = await Navigator.push<bool>(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => NeedDetailPage(
-                              needId: needs[i].id,
-                              initialNeed: needs[i],
+                return ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 92),
+                  children: [
+                    _buildHeroBanner(),
+                    const SizedBox(height: 12),
+                    _buildSearchBar(),
+                    const SizedBox(height: 12),
+                    _buildFilterChips(isLoggedIn),
+                    const SizedBox(height: 14),
+                    _buildListHeader(isLoading ? null : needs.length),
+                    const SizedBox(height: 12),
+                    if (isLoading)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 48),
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    else if (hasError)
+                      _Message(
+                        icon: Icons.cloud_off,
+                        text: 'Gagal memuat kebutuhan.\n${snapshot.error}',
+                        onRetry: _refresh,
+                      )
+                    else if (needs.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 32),
+                        child: Center(
+                          child: Text(
+                            'Belum ada kebutuhan yang diposting.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: NeedUiColors.muted,
                             ),
                           ),
-                        );
-                        if (updated == true) {
-                          _refresh();
-                        }
-                      },
-                    ),
-                    if (i < needs.length - 1) const SizedBox(height: 12),
+                        ),
+                      )
+                    else
+                      for (var i = 0; i < needs.length; i++) ...[
+                        NeedCard(
+                          need: needs[i],
+                          onTap: () async {
+                            final updated = await Navigator.push<bool>(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => NeedDetailPage(
+                                  needId: needs[i].id,
+                                  initialNeed: needs[i],
+                                ),
+                              ),
+                            );
+                            if (updated == true) {
+                              _refresh();
+                            }
+                          },
+                        ),
+                        if (i < needs.length - 1) const SizedBox(height: 12),
+                      ],
                   ],
-              ],
-            );
-          },
-        ),
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _handleCreateNeed,
-        backgroundColor: NeedUiColors.ink,
-        foregroundColor: Colors.white,
-        shape: const StadiumBorder(),
-        icon: const Icon(Icons.add),
-        label: const Text(
-          'Buat Kebutuhan',
-          style: TextStyle(fontWeight: FontWeight.w800),
+                );
+              },
+            ),
+          ),
+          floatingActionButton: isLoggedIn
+              ? FloatingActionButton.extended(
+                  onPressed: _handleCreateNeed,
+                  backgroundColor: NeedUiColors.ink,
+                  foregroundColor: Colors.white,
+                  shape: const StadiumBorder(),
+                  icon: const Icon(Icons.add),
+                  label: const Text(
+                    'Posting Kebutuhan',
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                )
+              : null,
         ),
       ),
     );
@@ -273,9 +294,11 @@ class _NeedsPageState extends State<NeedsPage> {
               color: Colors.white,
               shape: BoxShape.circle,
             ),
-            child: const Icon(
-              Icons.campaign_outlined,
-              size: 32,
+            alignment: Alignment.center,
+            child: Image.asset(
+              'assets/groupbuy/tab-kebutuhan.png',
+              width: 32,
+              height: 32,
               color: NeedUiColors.ink,
             ),
           ),
@@ -385,6 +408,7 @@ class _NeedsPageState extends State<NeedsPage> {
         const Expanded(
           child: Text(
             'Permintaan Terkini',
+            softWrap: true,
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w800,
@@ -392,7 +416,8 @@ class _NeedsPageState extends State<NeedsPage> {
             ),
           ),
         ),
-        if (count != null)
+        if (count != null) ...[
+          const SizedBox(width: 8),
           Text(
             '$count kebutuhan',
             style: const TextStyle(
@@ -401,6 +426,7 @@ class _NeedsPageState extends State<NeedsPage> {
               color: NeedUiColors.muted,
             ),
           ),
+        ],
       ],
     );
   }
@@ -499,7 +525,7 @@ class NeedCard extends StatelessWidget {
                   child: Icon(
                     Icons.location_on_outlined,
                     size: 14,
-                    color: NeedUiColors.muted,
+                    color: NeedUiColors.danger,
                   ),
                 ),
                 TextSpan(
@@ -516,7 +542,7 @@ class NeedCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            'Target: ${need.quantity} pcs',
+            'Target: ${formatThousands(need.quantity)} pcs',
             softWrap: true,
             style: const TextStyle(
               fontSize: 13,

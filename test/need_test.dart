@@ -31,11 +31,14 @@ void main() {
       expect(need.quantity, 1500);
       expect(need.province, 'Jawa Tengah');
       expect(need.city, 'Semarang');
-      expect(need.description, 'Box pengiriman berbahan karton bergelombang ramah lingkungan.');
+      expect(
+        need.description,
+        'Box pengiriman berbahan karton bergelombang ramah lingkungan.',
+      );
       expect(need.status, 'OPEN');
       expect(need.author, 'supplier_eco');
       expect(need.isFulfilled, isFalse);
-      expect(need.statusLabel, 'Mencari Supplier');
+      expect(need.statusLabel, 'Terbuka');
       expect(need.formattedDate, contains('2026'));
     });
 
@@ -78,81 +81,137 @@ void main() {
 
       expect(find.text('Box Karton Bergelombang untuk Tempe'), findsOneWidget);
       expect(find.text('Karton Bergelombang'), findsOneWidget);
-      expect(find.text('Target: 1500 pcs'), findsOneWidget);
+      expect(find.text('Target: 1.500 pcs'), findsOneWidget);
       expect(find.textContaining('Semarang'), findsOneWidget);
-      expect(find.text('Mencari Supplier'), findsOneWidget);
+      expect(find.text('Terbuka'), findsOneWidget);
       expect(find.textContaining('supplier_eco'), findsOneWidget);
 
       await tester.tap(find.text('Lihat Detail'));
       expect(tapped, isTrue);
     });
 
-    testWidgets('NeedCard dan NeedDetailPage tidak overflow di layar kecil (320px)', (tester) async {
-      tester.view.physicalSize = const Size(320, 568);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() {
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
-      });
+    testWidgets(
+      'Semua halaman kebutuhan tidak overflow di layar 320x640 dengan textScaler 1.3',
+      (tester) async {
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
 
-      final longNeed = Need.fromJson({
-        ...sampleNeedJson,
-        'title': 'Butuh Paper Bag Food Grade Tahan Minyak Ukuran Besar untuk Katering Harian',
-        'packaging_type': 'Paper Bag Food Grade Laminasi Alami',
-        'city': 'Kabupaten Bandung Barat',
-        'province': 'Daerah Istimewa Yogyakarta',
-        'author': 'umkm_katering_nusantara_jaya',
-      });
+        final longNeed = Need.fromJson({
+          ...sampleNeedJson,
+          'title':
+              'Butuh Paper Bag Food Grade Tahan Minyak Ukuran Besar untuk Katering Harian',
+          'packaging_type': 'Paper Bag Food Grade Laminasi Alami',
+          'city': 'Kabupaten Bandung Barat',
+          'province': 'Daerah Istimewa Yogyakarta',
+          'author': 'umkm_katering_nusantara_jaya',
+        });
 
-      await tester.pumpWidget(
-        Provider(
-          create: (_) => CookieRequest(),
-          child: MaterialApp(
-            home: Scaffold(
+        Widget wrapSmall(Widget child) => MediaQuery(
+              data: const MediaQueryData(
+                size: Size(320, 640),
+                textScaler: TextScaler.linear(1.3),
+              ),
+              child: MaterialApp(home: child),
+            );
+
+        final request = CookieRequest()
+          ..loggedIn = true
+          ..jsonData = {'username': 'umkm_katering_nusantara_jaya'};
+
+        await tester.pumpWidget(
+          Provider<CookieRequest>.value(
+            value: request,
+            child: wrapSmall(const NeedsPage()),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+
+        await tester.pumpWidget(
+          wrapSmall(
+            Scaffold(
               body: SingleChildScrollView(
                 padding: const EdgeInsets.all(16),
                 child: NeedCard(need: longNeed, onTap: () {}),
               ),
             ),
           ),
-        ),
-      );
-      expect(tester.takeException(), isNull);
-      expect(find.text(longNeed.title), findsOneWidget);
+        );
+        expect(tester.takeException(), isNull);
+        expect(find.text(longNeed.title), findsOneWidget);
 
-      await tester.pumpWidget(
-        Provider(
-          create: (_) => CookieRequest(),
-          child: MaterialApp(
-            home: NeedDetailPage(
-              needId: longNeed.id,
-              initialNeed: longNeed,
+        await tester.pumpWidget(
+          Provider<CookieRequest>.value(
+            value: request,
+            child: wrapSmall(
+              NeedDetailPage(
+                needId: longNeed.id,
+                initialNeed: longNeed,
+              ),
             ),
           ),
-        ),
-      );
-      expect(tester.takeException(), isNull);
-      expect(find.text(longNeed.title), findsOneWidget);
-      expect(find.textContaining('Kabupaten Bandung Barat'), findsOneWidget);
-    });
+        );
+        expect(tester.takeException(), isNull);
+        expect(find.text(longNeed.title), findsOneWidget);
+        expect(find.textContaining('Kabupaten Bandung Barat'), findsOneWidget);
 
-    testWidgets('NeedsPage menampilkan AppBar dan FloatingActionButton', (tester) async {
-      await tester.pumpWidget(
-        Provider(
-          create: (_) => CookieRequest(),
-          child: const MaterialApp(
-            home: NeedsPage(),
+        await tester.pumpWidget(
+          Provider<CookieRequest>.value(
+            value: request,
+            child: wrapSmall(const NeedFormPage()),
           ),
-        ),
-      );
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
 
-      expect(find.text('Papan Kebutuhan'), findsNWidgets(2));
-      expect(find.text('Cari kemasan yang belum ada di katalog?'), findsOneWidget);
-      expect(find.text('Buat Kebutuhan'), findsOneWidget);
-      expect(find.byType(FloatingActionButton), findsOneWidget);
-    });
+    testWidgets(
+      'NeedsPage menampilkan header dan menyembunyikan FAB saat belum login',
+      (tester) async {
+        await tester.pumpWidget(
+          Provider(
+            create: (_) => CookieRequest(),
+            child: const MaterialApp(
+              home: NeedsPage(),
+            ),
+          ),
+        );
 
-    testWidgets('NeedDetailPage menampilkan detail informasi kebutuhan', (tester) async {
+        expect(find.text('Papan Kebutuhan'), findsOneWidget);
+        expect(
+          find.text('Cari kemasan yang belum ada di katalog?'),
+          findsOneWidget,
+        );
+        expect(find.byType(FloatingActionButton), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'NeedsPage menampilkan FAB Posting Kebutuhan saat sudah login',
+      (tester) async {
+        final request = CookieRequest()
+          ..loggedIn = true
+          ..jsonData = {'username': 'umkm_kue'};
+
+        await tester.pumpWidget(
+          Provider<CookieRequest>.value(
+            value: request,
+            child: const MaterialApp(
+              home: NeedsPage(),
+            ),
+          ),
+        );
+
+        expect(find.text('Posting Kebutuhan'), findsOneWidget);
+        expect(find.byType(FloatingActionButton), findsOneWidget);
+      },
+    );
+
+    testWidgets('NeedDetailPage menampilkan detail informasi kebutuhan',
+        (tester) async {
       final need = Need.fromJson(sampleNeedJson);
 
       await tester.pumpWidget(
@@ -167,15 +226,16 @@ void main() {
         ),
       );
 
-      expect(find.text('Detail Kebutuhan'), findsOneWidget);
+      expect(find.text('Papan Kebutuhan'), findsOneWidget);
       expect(find.text('Box Karton Bergelombang untuk Tempe'), findsOneWidget);
-      expect(find.text('1500 pcs'), findsOneWidget);
+      expect(find.text('1.500 pcs'), findsOneWidget);
       expect(find.textContaining('Semarang, Jawa Tengah'), findsOneWidget);
       expect(find.text('Karton Bergelombang'), findsOneWidget);
       expect(find.text('Deskripsi Kebutuhan'), findsOneWidget);
     });
 
-    testWidgets('NeedFormPage menampilkan form input dengan benar', (tester) async {
+    testWidgets('NeedFormPage menampilkan form input dengan benar',
+        (tester) async {
       await tester.pumpWidget(
         Provider(
           create: (_) => CookieRequest(),
@@ -185,7 +245,7 @@ void main() {
         ),
       );
 
-      expect(find.text('Buat Kebutuhan Baru'), findsOneWidget);
+      expect(find.text('Papan Kebutuhan'), findsOneWidget);
       expect(find.text('Posting Kebutuhan'), findsOneWidget);
       expect(find.text('Judul Kebutuhan *'), findsOneWidget);
       expect(find.text('Jenis Kemasan *'), findsOneWidget);
