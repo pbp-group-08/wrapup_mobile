@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../config.dart';
 import '../models/need.dart';
 import '../theme.dart';
+import '../widgets/need_ui.dart';
 
 /// Halaman form untuk membuat kebutuhan baru atau mengedit kebutuhan yang sudah ada.
 class NeedFormPage extends StatefulWidget {
@@ -37,8 +38,10 @@ class _NeedFormPageState extends State<NeedFormPage> {
     super.initState();
     final n = widget.need;
     _titleController = TextEditingController(text: n?.title ?? '');
-    _packagingTypeController = TextEditingController(text: n?.packagingType ?? '');
-    _quantityController = TextEditingController(text: n != null ? n.quantity.toString() : '');
+    _packagingTypeController =
+        TextEditingController(text: n?.packagingType ?? '');
+    _quantityController =
+        TextEditingController(text: n != null ? n.quantity.toString() : '');
     _provinceController = TextEditingController(text: n?.province ?? '');
     _cityController = TextEditingController(text: n?.city ?? '');
     _descriptionController = TextEditingController(text: n?.description ?? '');
@@ -121,9 +124,12 @@ class _NeedFormPageState extends State<NeedFormPage> {
 
       if (!mounted) return;
 
-      if (response is Map && (response['id'] != null || response['title'] != null)) {
+      if (response is Map &&
+          (response['id'] != null || response['title'] != null)) {
         _showSnackBar(
-          widget.isEdit ? 'Kebutuhan berhasil diperbarui!' : 'Kebutuhan berhasil diposting!',
+          widget.isEdit
+              ? 'Kebutuhan berhasil diperbarui!'
+              : 'Kebutuhan berhasil diposting!',
           isError: false,
         );
         Navigator.pop(context, true);
@@ -137,172 +143,196 @@ class _NeedFormPageState extends State<NeedFormPage> {
     }
   }
 
+  Widget _buildLabeledField({
+    required String label,
+    required TextEditingController controller,
+    required String hint,
+    required String? Function(String?) validator,
+    TextInputType? keyboardType,
+    int maxLines = 1,
+  }) {
+    final radius = BorderRadius.circular(maxLines > 1 ? 18 : 999);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w800,
+            color: NeedUiColors.ink,
+          ),
+        ),
+        const SizedBox(height: 6),
+        TextFormField(
+          controller: controller,
+          keyboardType: keyboardType,
+          maxLines: maxLines,
+          style: const TextStyle(fontSize: 13, color: NeedUiColors.ink),
+          decoration: InputDecoration(
+            hintText: hint,
+            hintStyle: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: NeedUiColors.muted,
+            ),
+            filled: true,
+            fillColor: Colors.white,
+            isDense: true,
+            contentPadding: EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: maxLines > 1 ? 12 : 11,
+            ),
+            border: OutlineInputBorder(
+              borderRadius: radius,
+              borderSide: const BorderSide(color: NeedUiColors.ink, width: 1),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: radius,
+              borderSide: const BorderSide(color: NeedUiColors.ink, width: 1),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: radius,
+              borderSide: const BorderSide(color: NeedUiColors.ink, width: 1.5),
+            ),
+          ),
+          validator: validator,
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final pageTitle = widget.isEdit ? 'Edit Kebutuhan' : 'Posting Kebutuhan';
+
     return Scaffold(
+      backgroundColor: Colors.white,
       appBar: AppBar(
-        title: Text(widget.isEdit ? 'Ubah Kebutuhan' : 'Buat Kebutuhan Baru'),
+        title: Text(
+          widget.isEdit ? 'Ubah Kebutuhan' : 'Buat Kebutuhan Baru',
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
-        child: Card(
-          child: Padding(
-            padding: const EdgeInsets.all(20.0),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    widget.isEdit
-                        ? 'Perbarui Spesifikasi Kebutuhan'
-                        : 'Sampaikan Kebutuhan Kemasan Anda',
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: WrapUpColors.navy,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Pemasok kemasan ramah lingkungan dapat melihat kebutuhan ini dan mengajukan penawaran.',
-                    style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
-                  ),
-                  const Divider(height: 24),
-                  TextFormField(
-                    controller: _titleController,
-                    decoration: const InputDecoration(
-                      labelText: 'Judul Kebutuhan *',
-                      hintText: 'Contoh: Butuh Paper Bag Tahan Minyak untuk Roti',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.title),
-                    ),
-                    validator: (val) {
-                      if (val == null || val.trim().isEmpty) {
-                        return 'Judul kebutuhan wajib diisi';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: _packagingTypeController,
-                    decoration: const InputDecoration(
-                      labelText: 'Jenis Kemasan *',
-                      hintText: 'Contoh: Paper Bag Food Grade',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.category_outlined),
-                    ),
-                    validator: (val) {
-                      if (val == null || val.trim().isEmpty) {
-                        return 'Jenis kemasan wajib diisi';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: _quantityController,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Estimasi Jumlah (pcs) *',
-                      hintText: 'Contoh: 1000',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.numbers),
-                    ),
-                    validator: (val) {
-                      if (val == null || val.trim().isEmpty) {
-                        return 'Jumlah estimasi wajib diisi';
-                      }
-                      final q = int.tryParse(val.trim());
-                      if (q == null || q < 1) {
-                        return 'Jumlah minimal 1 pcs';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextFormField(
-                          controller: _provinceController,
-                          decoration: const InputDecoration(
-                            labelText: 'Provinsi *',
-                            hintText: 'Contoh: Jawa Barat',
-                            border: OutlineInputBorder(),
-                            prefixIcon: Icon(Icons.map_outlined),
-                          ),
-                          validator: (val) {
-                            if (val == null || val.trim().isEmpty) {
-                              return 'Provinsi wajib diisi';
-                            }
-                            return null;
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: TextFormField(
-                          controller: _cityController,
-                          decoration: const InputDecoration(
-                            labelText: 'Kota / Kabupaten *',
-                            hintText: 'Contoh: Bandung',
-                            border: OutlineInputBorder(),
-                            prefixIcon: Icon(Icons.location_city),
-                          ),
-                          validator: (val) {
-                            if (val == null || val.trim().isEmpty) {
-                              return 'Kota/Kabupaten wajib diisi';
-                            }
-                            return null;
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: _descriptionController,
-                    maxLines: 4,
-                    decoration: const InputDecoration(
-                      labelText: 'Deskripsi Detail *',
-                      hintText: 'Jelaskan spesifikasi detail kemasan yang dibutuhkan...',
-                      border: OutlineInputBorder(),
-                      alignLabelWithHint: true,
-                    ),
-                    validator: (val) {
-                      if (val == null || val.trim().isEmpty) {
-                        return 'Deskripsi wajib diisi';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 24),
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: WrapUpColors.green,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                    ),
-                    onPressed: _isLoading ? null : _handleSubmit,
-                    child: _isLoading
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : Text(
-                            widget.isEdit ? 'Simpan Perubahan' : 'Posting Kebutuhan',
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                          ),
-                  ),
-                ],
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              pageTitle,
+              style: const TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                color: NeedUiColors.ink,
               ),
             ),
-          ),
+            const SizedBox(height: 12),
+            NeedStyledCard(
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildLabeledField(
+                      label: 'Judul Kebutuhan *',
+                      controller: _titleController,
+                      hint: 'Contoh: Butuh Paper Bag Tahan Minyak untuk Roti',
+                      validator: (val) {
+                        if (val == null || val.trim().isEmpty) {
+                          return 'Judul kebutuhan wajib diisi';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    _buildLabeledField(
+                      label: 'Jenis Kemasan *',
+                      controller: _packagingTypeController,
+                      hint: 'Contoh: Paper Bag Food Grade',
+                      validator: (val) {
+                        if (val == null || val.trim().isEmpty) {
+                          return 'Jenis kemasan wajib diisi';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    _buildLabeledField(
+                      label: 'Estimasi Jumlah (pcs) *',
+                      controller: _quantityController,
+                      hint: 'Contoh: 1000',
+                      keyboardType: TextInputType.number,
+                      validator: (val) {
+                        if (val == null || val.trim().isEmpty) {
+                          return 'Jumlah estimasi wajib diisi';
+                        }
+                        final q = int.tryParse(val.trim());
+                        if (q == null || q < 1) {
+                          return 'Jumlah minimal 1 pcs';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    _buildLabeledField(
+                      label: 'Provinsi *',
+                      controller: _provinceController,
+                      hint: 'Contoh: Jawa Barat',
+                      validator: (val) {
+                        if (val == null || val.trim().isEmpty) {
+                          return 'Provinsi wajib diisi';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    _buildLabeledField(
+                      label: 'Kota / Kabupaten *',
+                      controller: _cityController,
+                      hint: 'Contoh: Bandung',
+                      validator: (val) {
+                        if (val == null || val.trim().isEmpty) {
+                          return 'Kota/Kabupaten wajib diisi';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    _buildLabeledField(
+                      label: 'Deskripsi Detail *',
+                      controller: _descriptionController,
+                      hint:
+                          'Jelaskan spesifikasi detail kemasan yang dibutuhkan...',
+                      maxLines: 4,
+                      validator: (val) {
+                        if (val == null || val.trim().isEmpty) {
+                          return 'Deskripsi wajib diisi';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    NeedPillButton(
+                      label: widget.isEdit
+                          ? 'Simpan Perubahan'
+                          : 'Simpan Kebutuhan',
+                      variant: NeedButtonVariant.dark,
+                      isLoading: _isLoading,
+                      onPressed: _handleSubmit,
+                    ),
+                    const SizedBox(height: 10),
+                    NeedPillButton(
+                      label: 'Batal',
+                      variant: NeedButtonVariant.outline,
+                      onPressed:
+                          _isLoading ? null : () => Navigator.pop(context),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

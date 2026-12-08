@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../config.dart';
 import '../models/need.dart';
 import '../theme.dart';
+import '../widgets/need_ui.dart';
 import 'need_form_page.dart';
 
 /// Halaman detail untuk melihat informasi lengkap satu kebutuhan kemasan
@@ -37,7 +38,8 @@ class _NeedDetailPageState extends State<NeedDetailPage> {
 
   Future<Need> _fetchNeedDetail() async {
     final request = context.read<CookieRequest>();
-    final response = await request.get(apiUrl('/needs/api/needs/${widget.needId}/'));
+    final response =
+        await request.get(apiUrl('/needs/api/needs/${widget.needId}/'));
     if (response is Map && response['error'] != null) {
       throw Exception(response['error']);
     }
@@ -118,7 +120,8 @@ class _NeedDetailPageState extends State<NeedDetailPage> {
       );
 
       if (response is Map && response['status'] == 'FULFILLED') {
-        _showSnackBar('Kebutuhan berhasil ditandai sebagai terpenuhi!', isError: false);
+        _showSnackBar('Kebutuhan berhasil ditandai sebagai terpenuhi!',
+            isError: false);
         _refresh();
       } else {
         _showSnackBar(_extractErrorMessage(response), isError: true);
@@ -193,14 +196,19 @@ class _NeedDetailPageState extends State<NeedDetailPage> {
     final currentUsername = request.jsonData['username']?.toString();
 
     return Scaffold(
+      backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Detail Kebutuhan'),
+        title: const Text(
+          'Detail Kebutuhan',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
       ),
       body: FutureBuilder<Need>(
         future: _needFuture,
         initialData: widget.initialNeed,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
+          if (snapshot.connectionState == ConnectionState.waiting &&
+              !snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError && !snapshot.hasData) {
@@ -212,9 +220,15 @@ class _NeedDetailPageState extends State<NeedDetailPage> {
                   children: [
                     const Icon(Icons.error_outline, size: 48, color: Colors.red),
                     const SizedBox(height: 12),
-                    Text('Gagal memuat detail kebutuhan:\n${snapshot.error}', textAlign: TextAlign.center),
+                    Text(
+                      'Gagal memuat detail kebutuhan:\n${snapshot.error}',
+                      textAlign: TextAlign.center,
+                    ),
                     const SizedBox(height: 12),
-                    OutlinedButton(onPressed: _refresh, child: const Text('Coba Lagi')),
+                    OutlinedButton(
+                      onPressed: _refresh,
+                      child: const Text('Coba Lagi'),
+                    ),
                   ],
                 ),
               ),
@@ -222,171 +236,176 @@ class _NeedDetailPageState extends State<NeedDetailPage> {
           }
 
           final need = snapshot.data!;
-          final bool isAuthor = request.loggedIn && currentUsername != null && currentUsername == need.author;
+          final bool isAuthor = request.loggedIn &&
+              currentUsername != null &&
+              currentUsername == need.author;
 
           return RefreshIndicator(
             onRefresh: () async => _refresh(),
             child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(16.0),
               children: [
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(20.0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                need.title,
-                                style: const TextStyle(
-                                  fontSize: 20.0,
-                                  fontWeight: FontWeight.bold,
-                                  color: WrapUpColors.navy,
-                                ),
-                              ),
+                NeedStyledCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Flexible(
+                            child: NeedPillBadge(
+                              label: need.packagingType,
+                              tone: NeedBadgeTone.outline,
                             ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 5.0),
-                              decoration: BoxDecoration(
-                                color: need.isFulfilled ? Colors.green.shade100 : Colors.amber.shade100,
-                                borderRadius: BorderRadius.circular(8.0),
-                              ),
-                              child: Text(
-                                need.statusLabel,
-                                style: TextStyle(
-                                  fontSize: 12.0,
-                                  fontWeight: FontWeight.bold,
-                                  color: need.isFulfilled ? Colors.green.shade800 : Colors.amber.shade900,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            const Icon(Icons.person_outline, size: 16, color: Colors.grey),
-                            const SizedBox(width: 4),
-                            Text(
-                              'Diposting oleh ${need.author}',
-                              style: TextStyle(fontSize: 13, color: Colors.grey.shade700),
-                            ),
-                            const SizedBox(width: 12),
-                            const Icon(Icons.calendar_today_outlined, size: 14, color: Colors.grey),
-                            const SizedBox(width: 4),
-                            Text(
-                              need.formattedDate,
-                              style: TextStyle(fontSize: 13, color: Colors.grey.shade700),
-                            ),
-                          ],
-                        ),
-                        const Divider(height: 28),
-                        _InfoRow(
-                          icon: Icons.category_outlined,
-                          label: 'Jenis Kemasan',
-                          value: need.packagingType,
-                        ),
-                        const SizedBox(height: 12),
-                        _InfoRow(
-                          icon: Icons.inventory_2_outlined,
-                          label: 'Estimasi Jumlah',
-                          value: '${need.quantity} pcs',
-                        ),
-                        const SizedBox(height: 12),
-                        _InfoRow(
-                          icon: Icons.location_on_outlined,
-                          label: 'Wilayah',
-                          value: '${need.city}, ${need.province}',
-                        ),
-                        const Divider(height: 28),
-                        const Text(
-                          'Deskripsi Kebutuhan',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                            color: WrapUpColors.navy,
                           ),
+                          const SizedBox(width: 8),
+                          NeedPillBadge(
+                            label: need.statusLabel,
+                            tone: need.isFulfilled
+                                ? NeedBadgeTone.fulfilled
+                                : NeedBadgeTone.open,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        need.title,
+                        softWrap: true,
+                        style: const TextStyle(
+                          fontSize: 20.0,
+                          fontWeight: FontWeight.w800,
+                          color: NeedUiColors.ink,
                         ),
-                        const SizedBox(height: 6),
-                        Text(
-                          need.description,
-                          style: const TextStyle(fontSize: 14, height: 1.5),
+                      ),
+                      const SizedBox(height: 8),
+                      Text.rich(
+                        TextSpan(
+                          children: [
+                            const WidgetSpan(
+                              alignment: PlaceholderAlignment.middle,
+                              child: Icon(
+                                Icons.location_on_outlined,
+                                size: 14,
+                                color: NeedUiColors.muted,
+                              ),
+                            ),
+                            TextSpan(
+                              text:
+                                  ' ${need.city}, ${need.province} · Oleh: ${need.author} · ${need.formattedDate}',
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
+                        softWrap: true,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: NeedUiColors.muted,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Target Jumlah',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: NeedUiColors.muted,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${need.quantity} pcs',
+                        softWrap: true,
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: NeedUiColors.ink,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                NeedStyledCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Deskripsi Kebutuhan',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: NeedUiColors.ink,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        need.description,
+                        softWrap: true,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          height: 1.5,
+                          color: NeedUiColors.ink,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 16),
                 if (isAuthor) ...[
-                  Card(
-                    color: WrapUpColors.cream,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      side: BorderSide(color: Colors.grey.shade300),
+                  if (!need.isFulfilled) ...[
+                    NeedPillButton(
+                      label: 'Tandai Terpenuhi',
+                      variant: NeedButtonVariant.yellow,
+                      isLoading: _isActionLoading,
+                      onPressed: () => _handleFulfill(need),
                     ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(16.0),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const Text(
-                            'Kelola Kebutuhan Anda',
-                            style: TextStyle(fontWeight: FontWeight.bold, color: WrapUpColors.navy),
-                          ),
-                          const SizedBox(height: 12),
-                          if (!need.isFulfilled) ...[
-                            FilledButton.icon(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: WrapUpColors.green,
-                                foregroundColor: Colors.white,
-                              ),
-                              icon: const Icon(Icons.check_circle_outline),
-                              label: const Text('Tandai Sebagai Terpenuhi'),
-                              onPressed: _isActionLoading ? null : () => _handleFulfill(need),
-                            ),
-                            const SizedBox(height: 8),
-                            OutlinedButton.icon(
-                              icon: const Icon(Icons.edit_outlined),
-                              label: const Text('Ubah Informasi Kebutuhan'),
-                              onPressed: _isActionLoading ? null : () => _handleEdit(need),
-                            ),
-                            const SizedBox(height: 8),
-                          ],
-                          OutlinedButton.icon(
-                            style: OutlinedButton.styleFrom(foregroundColor: Colors.red.shade700),
-                            icon: const Icon(Icons.delete_outline),
-                            label: const Text('Hapus Kebutuhan'),
-                            onPressed: _isActionLoading ? null : () => _handleDelete(need),
-                          ),
-                        ],
+                    const SizedBox(height: 10),
+                  ],
+                  Row(
+                    children: [
+                      Expanded(
+                        child: NeedPillButton(
+                          label: 'Edit Kebutuhan',
+                          variant: NeedButtonVariant.dark,
+                          onPressed: _isActionLoading
+                              ? null
+                              : () => _handleEdit(need),
+                        ),
                       ),
-                    ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: NeedPillButton(
+                          label: 'Hapus',
+                          variant: NeedButtonVariant.danger,
+                          onPressed: _isActionLoading
+                              ? null
+                              : () => _handleDelete(need),
+                        ),
+                      ),
+                    ],
                   ),
                 ] else ...[
-                  Card(
-                    color: Colors.white,
-                    child: Padding(
-                      padding: const EdgeInsets.all(16.0),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.info_outline,
-                            color: WrapUpColors.green,
-                            size: 28,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              need.isFulfilled
-                                  ? 'Kebutuhan ini telah terpenuhi oleh supplier.'
-                                  : 'Tertarik memenuhi kebutuhan ini? Hubungi pelaku usaha melalui fitur pesan atau katalog kemasan.',
-                              style: const TextStyle(fontSize: 13),
-                            ),
-                          ),
-                        ],
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: NeedUiColors.blueBg,
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: Text(
+                      need.isFulfilled
+                          ? 'Kebutuhan ini telah terpenuhi oleh supplier.'
+                          : 'Tertarik? Hubungi UMKM ini secara langsung.',
+                      softWrap: true,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: NeedUiColors.blueText,
                       ),
                     ),
                   ),
@@ -396,50 +415,6 @@ class _NeedDetailPageState extends State<NeedDetailPage> {
           );
         },
       ),
-    );
-  }
-}
-
-class _InfoRow extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final String value;
-
-  const _InfoRow({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, size: 20, color: WrapUpColors.green),
-        const SizedBox(width: 10),
-        SizedBox(
-          width: 120,
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 13,
-              color: Colors.grey.shade600,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ),
-        Expanded(
-          child: Text(
-            value,
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: Colors.black87,
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

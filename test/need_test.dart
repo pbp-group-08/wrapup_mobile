@@ -77,13 +77,63 @@ void main() {
       );
 
       expect(find.text('Box Karton Bergelombang untuk Tempe'), findsOneWidget);
-      expect(find.text('1500 pcs'), findsOneWidget);
-      expect(find.text('Semarang'), findsOneWidget);
+      expect(find.text('Karton Bergelombang'), findsOneWidget);
+      expect(find.text('Target: 1500 pcs'), findsOneWidget);
+      expect(find.textContaining('Semarang'), findsOneWidget);
       expect(find.text('Mencari Supplier'), findsOneWidget);
       expect(find.textContaining('supplier_eco'), findsOneWidget);
 
-      await tester.tap(find.text('Detail'));
+      await tester.tap(find.text('Lihat Detail'));
       expect(tapped, isTrue);
+    });
+
+    testWidgets('NeedCard dan NeedDetailPage tidak overflow di layar kecil (320px)', (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final longNeed = Need.fromJson({
+        ...sampleNeedJson,
+        'title': 'Butuh Paper Bag Food Grade Tahan Minyak Ukuran Besar untuk Katering Harian',
+        'packaging_type': 'Paper Bag Food Grade Laminasi Alami',
+        'city': 'Kabupaten Bandung Barat',
+        'province': 'Daerah Istimewa Yogyakarta',
+        'author': 'umkm_katering_nusantara_jaya',
+      });
+
+      await tester.pumpWidget(
+        Provider(
+          create: (_) => CookieRequest(),
+          child: MaterialApp(
+            home: Scaffold(
+              body: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: NeedCard(need: longNeed, onTap: () {}),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.text(longNeed.title), findsOneWidget);
+
+      await tester.pumpWidget(
+        Provider(
+          create: (_) => CookieRequest(),
+          child: MaterialApp(
+            home: NeedDetailPage(
+              needId: longNeed.id,
+              initialNeed: longNeed,
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.text(longNeed.title), findsOneWidget);
+      expect(find.textContaining('Kabupaten Bandung Barat'), findsOneWidget);
     });
 
     testWidgets('NeedsPage menampilkan AppBar dan FloatingActionButton', (tester) async {
@@ -96,7 +146,8 @@ void main() {
         ),
       );
 
-      expect(find.text('Papan Kebutuhan'), findsOneWidget);
+      expect(find.text('Papan Kebutuhan'), findsNWidgets(2));
+      expect(find.text('Cari kemasan yang belum ada di katalog?'), findsOneWidget);
       expect(find.text('Buat Kebutuhan'), findsOneWidget);
       expect(find.byType(FloatingActionButton), findsOneWidget);
     });
@@ -119,7 +170,7 @@ void main() {
       expect(find.text('Detail Kebutuhan'), findsOneWidget);
       expect(find.text('Box Karton Bergelombang untuk Tempe'), findsOneWidget);
       expect(find.text('1500 pcs'), findsOneWidget);
-      expect(find.text('Semarang, Jawa Tengah'), findsOneWidget);
+      expect(find.textContaining('Semarang, Jawa Tengah'), findsOneWidget);
       expect(find.text('Karton Bergelombang'), findsOneWidget);
       expect(find.text('Deskripsi Kebutuhan'), findsOneWidget);
     });
@@ -135,12 +186,14 @@ void main() {
       );
 
       expect(find.text('Buat Kebutuhan Baru'), findsOneWidget);
+      expect(find.text('Posting Kebutuhan'), findsOneWidget);
       expect(find.text('Judul Kebutuhan *'), findsOneWidget);
       expect(find.text('Jenis Kemasan *'), findsOneWidget);
       expect(find.text('Estimasi Jumlah (pcs) *'), findsOneWidget);
       expect(find.text('Provinsi *'), findsOneWidget);
       expect(find.text('Kota / Kabupaten *'), findsOneWidget);
-      expect(find.text('Posting Kebutuhan'), findsOneWidget);
+      expect(find.text('Simpan Kebutuhan'), findsOneWidget);
+      expect(find.text('Batal'), findsOneWidget);
     });
   });
 }
