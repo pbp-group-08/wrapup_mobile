@@ -292,7 +292,10 @@ void main() {
           'Jl. Slamet Riyadi No. 1',
         );
 
+        await tester.drag(find.byType(ListView), const Offset(0, -400));
+        await tester.pumpAndSettle();
         await tester.ensureVisible(find.text('Buat Profil'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Buat Profil'));
         await tester.pumpAndSettle();
 
