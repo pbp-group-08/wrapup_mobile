@@ -37,7 +37,7 @@ void main() {
       expect(find.text(label), findsOneWidget, reason: label);
     }
 
-    await tester.tap(find.byKey(const ValueKey('brand')));
+    await tester.tap(find.text('Menu'));
     await tester.pumpAndSettle();
     for (final title in [
       'Patungan Beli',
