@@ -6,7 +6,6 @@ import 'login_page.dart';
 import 'needs_page.dart';
 import 'suppliers_page.dart';
 
-/// Palet warna dan komponen visual modul Ulasan & Rating sesuai desain Figma mobile.
 class ReviewColors {
   static const ink = Color(0xFF262626);
   static const muted = Color(0xFF62696B);
@@ -78,7 +77,7 @@ ThemeData reviewsTheme(BuildContext context) {
   );
 }
 
-/// Kartu putih dengan border gradien biru-lime sesuai Figma.
+/// Kartu putih dengan border gradien biru-lime 
 class ReviewsGlowCard extends StatelessWidget {
   final Widget child;
   final VoidCallback? onTap;
@@ -134,7 +133,7 @@ class ReviewsGlowCard extends StatelessWidget {
   }
 }
 
-/// AppBar Figma: logo WRAP UP! (ketuk untuk buka drawer) + tombol Login / profil user di kanan.
+/// AppBar Figma: logo WRAP UP! (ketuk untuk buka drawer) + tombol Login / profil user di kanan
 PreferredSizeWidget reviewsAppBar(
   BuildContext context, {
   required String? username,
@@ -157,31 +156,37 @@ PreferredSizeWidget reviewsAppBar(
           children: [
             Image.asset('assets/branding/logo-mark.png', height: 29),
             const SizedBox(width: 8),
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'WRAP UP!',
-                  style: TextStyle(
-                    fontFamily: reviewsFont,
-                    color: ReviewColors.ink,
-                    fontSize: 17,
-                    height: 18 / 17,
-                    letterSpacing: -0.65,
-                    fontWeight: FontWeight.w800,
+            const Flexible(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'WRAP UP!',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: reviewsFont,
+                      color: ReviewColors.ink,
+                      fontSize: 17,
+                      height: 18 / 17,
+                      letterSpacing: -0.65,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
-                ),
-                Text(
-                  'Eco Packaging Hub',
-                  style: TextStyle(
-                    fontFamily: reviewsFont,
-                    fontSize: 9,
-                    height: 13 / 9,
-                    fontWeight: FontWeight.w700,
-                    color: ReviewColors.muted,
+                  Text(
+                    'Eco Packaging Hub',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: reviewsFont,
+                      fontSize: 9,
+                      height: 13 / 9,
+                      fontWeight: FontWeight.w700,
+                      color: ReviewColors.muted,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ],
         ),
@@ -209,23 +214,25 @@ PreferredSizeWidget reviewsAppBar(
           child: const Text('Login'),
         )
       else ...[
-        Padding(
-          padding: const EdgeInsets.only(right: 8),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 115),
-            child: Text(
-              username,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontFamily: reviewsFont,
-                color: ReviewColors.ink,
-                fontSize: 12,
-                letterSpacing: -0.3,
-                fontWeight: FontWeight.w800,
+        // Di layar kecil (< 360px) cukup tampilkan avatar agar username tidak menabrak logo.
+        if (MediaQuery.sizeOf(context).width >= 360)
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 115),
+              child: Text(
+                username,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontFamily: reviewsFont,
+                  color: ReviewColors.ink,
+                  fontSize: 12,
+                  letterSpacing: -0.3,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ),
           ),
-        ),
         CircleAvatar(
           radius: 17,
           backgroundColor: ReviewColors.ink,
@@ -245,7 +252,7 @@ PreferredSizeWidget reviewsAppBar(
   );
 }
 
-/// Chip filter berbentuk pil sesuai Figma ("Semua", "5 bintang", dst.).
+/// Chip filter berbentuk pil sesuai Figma ("Semua", "5 bintang", dst.)
 class ReviewsChip extends StatelessWidget {
   final String label;
   final bool selected;
@@ -292,7 +299,7 @@ class ReviewsChip extends StatelessWidget {
   }
 }
 
-/// Bottom navigation bar sesuai Figma Ulasan & Rating (tab Supplier aktif).
+/// Bottom navigation bar Ulasan & Rating (tab Supplier aktif)
 class ReviewsNavBar extends StatelessWidget {
   const ReviewsNavBar({super.key});
 
@@ -311,6 +318,7 @@ class ReviewsNavBar extends StatelessWidget {
         child: InkWell(
           onTap: () => _open(context, page()),
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Container(
@@ -331,6 +339,8 @@ class ReviewsNavBar extends StatelessWidget {
               const SizedBox(height: 3),
               Text(
                 label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontFamily: reviewsFont,
                   color: color,
@@ -350,10 +360,10 @@ class ReviewsNavBar extends StatelessWidget {
       shape: const Border(top: BorderSide(color: Color(0xFFECEFEC))),
       child: SafeArea(
         top: false,
-        child: SizedBox(
-          height: 64,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 64),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 4, 10, 0),
+            padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
             child: Row(
               children: [
                 item('Katalog', 'tab-katalog', () => const CatalogPage()),

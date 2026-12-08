@@ -802,33 +802,36 @@ class _RatingSummaryCard extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
       child: Row(
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                average.toStringAsFixed(1),
-                style: const TextStyle(
-                  fontFamily: reviewsFont,
-                  fontSize: 36,
-                  height: 1.05,
-                  letterSpacing: -1.2,
-                  fontWeight: FontWeight.w800,
-                  color: ReviewColors.ink,
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 105),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  average.toStringAsFixed(1),
+                  style: const TextStyle(
+                    fontFamily: reviewsFont,
+                    fontSize: 36,
+                    height: 1.05,
+                    letterSpacing: -1.2,
+                    fontWeight: FontWeight.w800,
+                    color: ReviewColors.ink,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                '$total ulasan UMKM',
-                style: const TextStyle(
-                  fontFamily: reviewsFont,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: ReviewColors.muted,
+                const SizedBox(height: 6),
+                Text(
+                  '$total ulasan UMKM',
+                  style: const TextStyle(
+                    fontFamily: reviewsFont,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: ReviewColors.muted,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-          const SizedBox(width: 20),
+          const SizedBox(width: 16),
           Expanded(
             child: Column(
               children: [5, 4, 3, 2, 1].map((star) {
