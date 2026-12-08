@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../config.dart';
 import '../models/product.dart';
 import '../widgets/app_drawer.dart';
+import '../widgets/wrapup_sheets.dart';
 import 'catalog_style.dart';
 import 'product_detail_page.dart';
 import 'product_form_page.dart';
@@ -338,10 +339,7 @@ class _CatalogPageState extends State<CatalogPage> {
                   ),
                 ),
                 if (_isLoading)
-                  const Padding(
-                    padding: EdgeInsets.all(36),
-                    child: Center(child: CircularProgressIndicator()),
-                  )
+                  const SkeletonCards(count: 3)
                 else if (_errorMessage != null)
                   _StatusBlock(
                     icon: Icons.cloud_off,
@@ -506,33 +504,36 @@ class ProductCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (product.materialName.isNotEmpty)
-                Flexible(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: CatalogColors.lime,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      product.materialName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontFamily: catalogFont,
-                        color: CatalogColors.ink,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: product.materialName.isNotEmpty
+                      ? Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: CatalogColors.lime,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Text(
+                            product.materialName,
+                            style: const TextStyle(
+                              fontFamily: catalogFont,
+                              color: CatalogColors.ink,
+                              fontSize: 11,
+                              height: 1.3,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        )
+                      : const SizedBox.shrink(),
                 ),
+              ),
               const SizedBox(width: 8),
-              const Spacer(),
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
