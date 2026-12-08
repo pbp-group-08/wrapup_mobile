@@ -6,9 +6,9 @@ import 'package:provider/provider.dart';
 
 import '../config.dart';
 import '../models/supplier.dart';
-import '../theme.dart';
+import 'suppliers_style.dart';
 
-/// halaman buat atau ubah profil pemasok sendiri lewat /suppliers/api/profile/.
+/// halaman buat atau ubah profil pemasok sendiri lewat `/suppliers/api/profile/`.
 class SupplierProfilePage extends StatefulWidget {
   final Supplier? initialProfile;
 
@@ -62,17 +62,6 @@ class _SupplierProfilePageState extends State<SupplierProfilePage> {
     _provinceController.text = profile.province;
     _cityController.text = profile.city;
     _addressController.text = profile.address;
-  }
-
-  void _showSnackBar(String message, {required bool isError}) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: isError ? Colors.red.shade700 : WrapUpColors.green,
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
   }
 
   String _extractErrorMessage(dynamic response) {
@@ -146,7 +135,7 @@ class _SupplierProfilePageState extends State<SupplierProfilePage> {
         }
       } else {
         setState(() {
-          _loadError = 'Gagal memuat profil pemasok.';
+          _loadError = 'Gagal memuat profil supplier.';
           _isLoading = false;
         });
       }
@@ -184,19 +173,28 @@ class _SupplierProfilePageState extends State<SupplierProfilePage> {
       if (!mounted) return;
 
       if (response is Map && response['id'] != null) {
-        _showSnackBar(
+        showSupplierSnackBar(
+          context,
           isCreating
-              ? 'Profil pemasok berhasil dibuat!'
-              : 'Profil pemasok berhasil diperbarui!',
+              ? 'Profil supplier berhasil dibuat!'
+              : 'Profil supplier berhasil diperbarui!',
           isError: false,
         );
         Navigator.pop(context, true);
       } else {
-        _showSnackBar(_extractErrorMessage(response), isError: true);
+        showSupplierSnackBar(
+          context,
+          _extractErrorMessage(response),
+          isError: true,
+        );
       }
     } catch (e) {
       if (!mounted) return;
-      _showSnackBar('Gagal menyimpan profil: $e', isError: true);
+      showSupplierSnackBar(
+        context,
+        'Gagal menyimpan profil: $e',
+        isError: true,
+      );
     } finally {
       if (mounted) {
         setState(() => _isSubmitting = false);
@@ -211,7 +209,7 @@ class _SupplierProfilePageState extends State<SupplierProfilePage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Hapus Profil Pemasok'),
+        title: const Text('Hapus Profil Supplier'),
         content: Text(
           'Yakin ingin menghapus profil "${profile.businessName}"?',
         ),
@@ -221,7 +219,7 @@ class _SupplierProfilePageState extends State<SupplierProfilePage> {
             child: const Text('Batal'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
+            style: FilledButton.styleFrom(backgroundColor: SupplierColors.red),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Hapus'),
           ),
@@ -242,14 +240,26 @@ class _SupplierProfilePageState extends State<SupplierProfilePage> {
       if (!mounted) return;
 
       if (response is Map && response['error'] != null) {
-        _showSnackBar(response['error'].toString(), isError: true);
+        showSupplierSnackBar(
+          context,
+          response['error'].toString(),
+          isError: true,
+        );
       } else {
-        _showSnackBar('Profil pemasok berhasil dihapus.', isError: false);
+        showSupplierSnackBar(
+          context,
+          'Profil supplier berhasil dihapus.',
+          isError: false,
+        );
         Navigator.pop(context, true);
       }
     } catch (e) {
       if (!mounted) return;
-      _showSnackBar('Gagal menghapus profil: $e', isError: true);
+      showSupplierSnackBar(
+        context,
+        'Gagal menghapus profil: $e',
+        isError: true,
+      );
     } finally {
       if (mounted) {
         setState(() => _isDeleting = false);
@@ -266,13 +276,25 @@ class _SupplierProfilePageState extends State<SupplierProfilePage> {
 
   @override
   Widget build(BuildContext context) {
+    final request = context.read<CookieRequest>();
+    final activeUsername = request.loggedIn
+        ? request.jsonData['username']?.toString()
+        : null;
     final isCreating = _profile == null;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(isCreating ? 'Buat Profil Pemasok' : 'Kelola Profil Pemasok'),
+    return Theme(
+      data: suppliersTheme(context),
+      child: Builder(
+        builder: (context) => Scaffold(
+          appBar: suppliersAppBar(
+            context,
+            username: activeUsername,
+            onAfterLogin: _loadMyProfile,
+          ),
+          bottomNavigationBar: const SupplierNavBar(),
+          body: _buildBody(isCreating),
+        ),
       ),
-      body: _buildBody(isCreating),
     );
   }
 
@@ -288,7 +310,11 @@ class _SupplierProfilePageState extends State<SupplierProfilePage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.lock_outline, size: 48, color: Colors.red.shade600),
+              const Icon(
+                Icons.lock_outline,
+                size: 48,
+                color: SupplierColors.red,
+              ),
               const SizedBox(height: 12),
               Text(_loadError!, textAlign: TextAlign.center),
               const SizedBox(height: 16),
@@ -305,166 +331,148 @@ class _SupplierProfilePageState extends State<SupplierProfilePage> {
     final profile = _profile;
     final busy = _isSubmitting || _isDeleting;
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: profile != null && profile.isVerified
-                  ? WrapUpColors.lime
-                  : WrapUpColors.navy,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Row(
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
+      children: [
+        const SupplierBackRow(label: 'Daftar Supplier'),
+        const SizedBox(height: 6),
+        Text(
+          isCreating ? 'Buat Profil Supplier' : 'Kelola Profil Supplier',
+          style: const TextStyle(
+            fontFamily: suppliersFont,
+            color: SupplierColors.ink,
+            fontSize: 22,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 12),
+        SupplierGlowCard(
+          radius: 28,
+          border: 3,
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Icon(
-                  profile == null
-                      ? Icons.add_business_outlined
-                      : (profile.isVerified
-                          ? Icons.verified_outlined
-                          : Icons.hourglass_bottom_outlined),
-                  color: profile != null && profile.isVerified
-                      ? WrapUpColors.navy
-                      : Colors.white,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    profile == null
-                        ? 'Lengkapi profil usaha agar tampil di daftar pemasok.'
-                        : (profile.isVerified
-                            ? 'Status: Terverifikasi oleh Admin'
-                            : 'Status: Menunggu verifikasi admin'),
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      color: profile != null && profile.isVerified
-                          ? WrapUpColors.navy
-                          : Colors.white,
-                    ),
+                const SupplierFieldLabel('Nama Usaha *'),
+                TextFormField(
+                  key: const ValueKey('field_business_name'),
+                  controller: _businessNameController,
+                  enabled: !busy,
+                  decoration: supplierFieldDecoration(
+                    hint: 'Contoh: Eco Pack Jaya',
                   ),
+                  textInputAction: TextInputAction.next,
+                  validator: (v) => _requiredValidator(v, 'Nama Usaha'),
                 ),
+                const SizedBox(height: 10),
+                const SupplierFieldLabel('Deskripsi Usaha *'),
+                TextFormField(
+                  key: const ValueKey('field_description'),
+                  controller: _descriptionController,
+                  enabled: !busy,
+                  maxLines: 3,
+                  decoration: supplierFieldDecoration(
+                    hint: 'Pemasok kardus dan kertas daur ulang.',
+                    multiline: true,
+                  ),
+                  validator: (v) => _requiredValidator(v, 'Deskripsi Usaha'),
+                ),
+                const SizedBox(height: 10),
+                const SupplierFieldLabel('Provinsi *'),
+                TextFormField(
+                  key: const ValueKey('field_province'),
+                  controller: _provinceController,
+                  enabled: !busy,
+                  decoration: supplierFieldDecoration(
+                    hint: 'Contoh: Jawa Barat',
+                  ),
+                  textInputAction: TextInputAction.next,
+                  validator: (v) => _requiredValidator(v, 'Provinsi'),
+                ),
+                const SizedBox(height: 10),
+                const SupplierFieldLabel('Kota / Kabupaten *'),
+                TextFormField(
+                  key: const ValueKey('field_city'),
+                  controller: _cityController,
+                  enabled: !busy,
+                  decoration: supplierFieldDecoration(hint: 'Contoh: Bandung'),
+                  textInputAction: TextInputAction.next,
+                  validator: (v) => _requiredValidator(v, 'Kota / Kabupaten'),
+                ),
+                const SizedBox(height: 10),
+                const SupplierFieldLabel('Alamat Lengkap *'),
+                TextFormField(
+                  key: const ValueKey('field_address'),
+                  controller: _addressController,
+                  enabled: !busy,
+                  maxLines: 3,
+                  decoration: supplierFieldDecoration(
+                    hint: 'Jl. Suci No 10',
+                    multiline: true,
+                  ),
+                  validator: (v) => _requiredValidator(v, 'Alamat Lengkap'),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    const Text(
+                      'Status verifikasi:',
+                      style: TextStyle(
+                        fontFamily: suppliersFont,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w500,
+                        color: SupplierColors.muted,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    SupplierVerifiedBadge(
+                      isVerified: profile?.isVerified ?? false,
+                      label: (profile?.isVerified ?? false)
+                          ? 'Terverifikasi'
+                          : 'Belum Verifikasi',
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                FilledButton(
+                  onPressed: busy ? null : _handleSubmit,
+                  child: _isSubmitting
+                      ? const SizedBox(
+                          height: 18,
+                          width: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : Text(isCreating ? 'Buat Profil' : 'Simpan Profil'),
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton(
+                  onPressed: busy ? null : () => Navigator.maybePop(context),
+                  child: const Text('Batal'),
+                ),
+                if (!isCreating) ...[
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: SupplierColors.red,
+                      side: const BorderSide(color: SupplierColors.red),
+                    ),
+                    onPressed: busy ? null : _confirmAndDelete,
+                    icon: const Icon(Icons.delete_outline, size: 16),
+                    label: Text(_isDeleting ? 'Menghapus...' : 'Hapus Profil'),
+                  ),
+                ],
               ],
             ),
           ),
-          const SizedBox(height: 16),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    TextFormField(
-                      controller: _businessNameController,
-                      enabled: !busy,
-                      decoration: const InputDecoration(
-                        labelText: 'Nama Usaha *',
-                        hintText: 'Contoh: Kraft Nusantara',
-                        border: OutlineInputBorder(),
-                      ),
-                      textInputAction: TextInputAction.next,
-                      validator: (v) => _requiredValidator(v, 'Nama Usaha'),
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _descriptionController,
-                      enabled: !busy,
-                      maxLines: 3,
-                      decoration: const InputDecoration(
-                        labelText: 'Deskripsi Usaha *',
-                        hintText: 'Ceritakan jenis kemasan yang Anda produksi...',
-                        border: OutlineInputBorder(),
-                      ),
-                      validator: (v) =>
-                          _requiredValidator(v, 'Deskripsi Usaha'),
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _provinceController,
-                      enabled: !busy,
-                      decoration: const InputDecoration(
-                        labelText: 'Provinsi *',
-                        hintText: 'Contoh: Jawa Barat',
-                        border: OutlineInputBorder(),
-                      ),
-                      textInputAction: TextInputAction.next,
-                      validator: (v) => _requiredValidator(v, 'Provinsi'),
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _cityController,
-                      enabled: !busy,
-                      decoration: const InputDecoration(
-                        labelText: 'Kota / Kabupaten *',
-                        hintText: 'Contoh: Bekasi',
-                        border: OutlineInputBorder(),
-                      ),
-                      textInputAction: TextInputAction.next,
-                      validator: (v) =>
-                          _requiredValidator(v, 'Kota / Kabupaten'),
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _addressController,
-                      enabled: !busy,
-                      maxLines: 3,
-                      decoration: const InputDecoration(
-                        labelText: 'Alamat Lengkap *',
-                        hintText: 'Nama jalan, nomor, kecamatan...',
-                        border: OutlineInputBorder(),
-                      ),
-                      validator: (v) => _requiredValidator(v, 'Alamat Lengkap'),
-                    ),
-                    const SizedBox(height: 20),
-                    FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: WrapUpColors.green,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                      ),
-                      onPressed: busy ? null : _handleSubmit,
-                      child: _isSubmitting
-                          ? const SizedBox(
-                              height: 20,
-                              width: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : Text(
-                              isCreating ? 'Buat Profil' : 'Simpan Profil',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                    ),
-                    if (!isCreating) ...[
-                      const SizedBox(height: 12),
-                      OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.red.shade700,
-                          side: BorderSide(color: Colors.red.shade300),
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                        ),
-                        onPressed: busy ? null : _confirmAndDelete,
-                        icon: const Icon(Icons.delete_outline),
-                        label: Text(
-                          _isDeleting ? 'Menghapus...' : 'Hapus Profil',
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+        ),
+        const SizedBox(height: 18),
+        const SupplierFooter(),
+      ],
     );
   }
 }

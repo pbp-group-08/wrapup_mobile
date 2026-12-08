@@ -5,9 +5,10 @@ import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
 import '../config.dart';
-import '../theme.dart';
 import '../widgets/app_drawer.dart';
 import 'home_page.dart';
+import 'supplier_profile_page.dart';
+import 'suppliers_style.dart';
 
 // login and registration screen for umkm and supplier users
 class LoginPage extends StatefulWidget {
@@ -20,9 +21,12 @@ class LoginPage extends StatefulWidget {
 class _LoginPageState extends State<LoginPage> {
   final _formKey = GlobalKey<FormState>();
   final _usernameController = TextEditingController();
+  final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
 
   bool _obscurePassword = true;
+  bool _obscureConfirmPassword = true;
   bool _isRegisterMode = false;
   bool _isLoading = false;
   String _selectedRole = 'UMKM';
@@ -30,18 +34,10 @@ class _LoginPageState extends State<LoginPage> {
   @override
   void dispose() {
     _usernameController.dispose();
+    _emailController.dispose();
     _passwordController.dispose();
+    _confirmPasswordController.dispose();
     super.dispose();
-  }
-
-  void _showSnackBar(String message, {required bool isError}) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: isError ? Colors.red.shade700 : WrapUpColors.green,
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
   }
 
   String _extractErrorMessage(dynamic response) {
@@ -73,7 +69,9 @@ class _LoginPageState extends State<LoginPage> {
 
     final request = context.read<CookieRequest>();
     final username = _usernameController.text.trim();
+    final email = _emailController.text.trim();
     final password = _passwordController.text;
+    final confirmPassword = _confirmPasswordController.text;
 
     setState(() => _isLoading = true);
 
@@ -84,8 +82,10 @@ class _LoginPageState extends State<LoginPage> {
           apiUrl('/auth/api/register/'),
           jsonEncode({
             'username': username,
-            'password': password,
+            'email': email,
             'role': _selectedRole,
+            'password1': password,
+            'password2': confirmPassword,
           }),
         );
 
@@ -97,7 +97,11 @@ class _LoginPageState extends State<LoginPage> {
           );
         } else {
           if (!mounted) return;
-          _showSnackBar(_extractErrorMessage(response), isError: true);
+          showSupplierSnackBar(
+            context,
+            _extractErrorMessage(response),
+            isError: true,
+          );
           return;
         }
       } else {
@@ -112,7 +116,8 @@ class _LoginPageState extends State<LoginPage> {
       if (request.loggedIn) {
         final loggedUsername =
             request.jsonData['username']?.toString() ?? username;
-        _showSnackBar(
+        showSupplierSnackBar(
+          context,
           _isRegisterMode
               ? 'Registrasi berhasil! Selamat datang, $loggedUsername.'
               : 'Berhasil masuk sebagai $loggedUsername.',
@@ -123,11 +128,19 @@ class _LoginPageState extends State<LoginPage> {
           MaterialPageRoute(builder: (_) => const HomePage()),
         );
       } else {
-        _showSnackBar(_extractErrorMessage(response), isError: true);
+        showSupplierSnackBar(
+          context,
+          _extractErrorMessage(response),
+          isError: true,
+        );
       }
     } catch (e) {
       if (!mounted) return;
-      _showSnackBar('Gagal terhubung ke server: $e', isError: true);
+      showSupplierSnackBar(
+        context,
+        'Gagal terhubung ke server: $e',
+        isError: true,
+      );
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -144,10 +157,14 @@ class _LoginPageState extends State<LoginPage> {
     try {
       await request.logout(apiUrl('/auth/api/logout/'));
       if (!mounted) return;
-      _showSnackBar('Berhasil keluar dari akun.', isError: false);
+      showSupplierSnackBar(
+        context,
+        'Berhasil keluar dari akun.',
+        isError: false,
+      );
     } catch (e) {
       if (!mounted) return;
-      _showSnackBar('Gagal keluar: $e', isError: true);
+      showSupplierSnackBar(context, 'Gagal keluar: $e', isError: true);
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -155,253 +172,376 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
+  void _toggleAuthMode() {
+    setState(() {
+      _isRegisterMode = !_isRegisterMode;
+      _formKey.currentState?.reset();
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
     final request = context.read<CookieRequest>();
-    final activeUsername = request.jsonData['username']?.toString();
-    final activeRole = request.jsonData['role']?.toString();
+    final activeUsername = request.loggedIn
+        ? request.jsonData['username']?.toString()
+        : null;
+    final activeRole = request.loggedIn
+        ? request.jsonData['role']?.toString()
+        : null;
+    final isSupplier = activeRole?.toUpperCase() == 'SUPPLIER';
+    final heading = request.loggedIn
+        ? 'Akun Saya'
+        : (_isRegisterMode ? 'Daftar Akun' : 'Masuk');
+    final subtitle = request.loggedIn
+        ? 'Anda sedang masuk dan dapat menggunakan seluruh fitur WrapUp.'
+        : (_isRegisterMode
+              ? 'Buat akun UMKM atau Supplier.'
+              : 'Masuk untuk ikut patungan dan menulis ulasan.');
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          request.loggedIn
-              ? 'Akun Saya'
-              : (_isRegisterMode ? 'Daftar Akun' : 'Masuk'),
-        ),
-      ),
-      drawer: const AppDrawer(),
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: WrapUpColors.navy,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'WrapUp',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        request.loggedIn
-                            ? 'Anda sedang masuk dan dapat menggunakan seluruh fitur WrapUp.'
-                            : (_isRegisterMode
-                                ? 'Daftar sebagai UMKM atau Supplier kemasan ramah lingkungan.'
-                                : 'Masuk untuk mengakses fitur patungan dan profil pemasok.'),
-                        style: const TextStyle(color: WrapUpColors.lime),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-                if (request.loggedIn)
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.verified_user_outlined,
-                            color: WrapUpColors.green,
-                            size: 28,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  activeUsername != null &&
-                                          activeUsername.isNotEmpty
-                                      ? 'Masuk sebagai $activeUsername'
-                                      : 'Sesi aktif terdeteksi',
-                                  style: textTheme.titleMedium?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    color: WrapUpColors.navy,
-                                  ),
-                                ),
-                                if (activeRole != null && activeRole.isNotEmpty)
-                                  Text(
-                                    'Peran: $activeRole',
-                                    style: textTheme.bodySmall,
-                                  ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          OutlinedButton(
-                            onPressed: _isLoading ? null : _handleLogout,
-                            child: const Text('Keluar'),
-                          ),
-                        ],
+    return Theme(
+      data: suppliersTheme(context),
+      child: Builder(
+        builder: (context) => Scaffold(
+          appBar: suppliersAppBar(
+            context,
+            username: activeUsername,
+            showLoginButton: false,
+          ),
+          drawer: const AppDrawer(),
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SupplierBackRow(
+                      label: 'Beranda',
+                      onTap: () => Navigator.pushReplacement(
+                        context,
+                        MaterialPageRoute(builder: (_) => const HomePage()),
                       ),
                     ),
-                  )
-                else
-                  // tampilkan form masuk/daftar hanya ketika pengguna belum login
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Form(
-                        key: _formKey,
+                    const SizedBox(height: 6),
+                    Text(
+                      heading,
+                      style: const TextStyle(
+                        fontFamily: suppliersFont,
+                        fontSize: 24,
+                        fontWeight: FontWeight.w800,
+                        color: SupplierColors.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        fontFamily: suppliersFont,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: SupplierColors.muted,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    if (request.loggedIn)
+                      SupplierGlowCard(
+                        radius: 28,
+                        border: 3,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 16,
+                        ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Text(
-                              _isRegisterMode
-                                  ? 'Buat Akun Baru'
-                                  : 'Masuk ke Akun',
-                              style: textTheme.titleLarge?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: WrapUpColors.navy,
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            TextFormField(
-                              controller: _usernameController,
-                              enabled: !_isLoading,
-                              decoration: const InputDecoration(
-                                labelText: 'Username',
-                                hintText: 'Masukkan username',
-                                prefixIcon: Icon(Icons.person_outline),
-                                border: OutlineInputBorder(),
-                              ),
-                              textInputAction: TextInputAction.next,
-                              validator: (value) {
-                                if (value == null || value.trim().isEmpty) {
-                                  return 'Username wajib diisi';
-                                }
-                                return null;
-                              },
-                            ),
-                            const SizedBox(height: 16),
-                            TextFormField(
-                              controller: _passwordController,
-                              enabled: !_isLoading,
-                              obscureText: _obscurePassword,
-                              decoration: InputDecoration(
-                                labelText: 'Password',
-                                hintText: 'Masukkan password',
-                                prefixIcon: const Icon(Icons.lock_outline),
-                                border: const OutlineInputBorder(),
-                                suffixIcon: IconButton(
-                                  icon: Icon(
-                                    _obscurePassword
-                                        ? Icons.visibility_off_outlined
-                                        : Icons.visibility_outlined,
+                            Row(
+                              children: [
+                                CircleAvatar(
+                                  radius: 22,
+                                  backgroundColor: SupplierColors.ink,
+                                  foregroundColor: Colors.white,
+                                  child: Text(
+                                    (activeUsername != null &&
+                                            activeUsername.isNotEmpty)
+                                        ? activeUsername[0].toUpperCase()
+                                        : 'U',
+                                    style: const TextStyle(
+                                      fontFamily: suppliersFont,
+                                      fontWeight: FontWeight.w800,
+                                    ),
                                   ),
-                                  onPressed: () {
-                                    setState(() {
-                                      _obscurePassword = !_obscurePassword;
-                                    });
-                                  },
                                 ),
-                              ),
-                              onFieldSubmitted: (_) => _handleSubmit(),
-                              validator: (value) {
-                                if (value == null || value.isEmpty) {
-                                  return 'Password wajib diisi';
-                                }
-                                if (_isRegisterMode && value.length < 8) {
-                                  return 'Password minimal 8 karakter';
-                                }
-                                return null;
-                              },
-                            ),
-                            if (_isRegisterMode) ...[
-                              const SizedBox(height: 16),
-                              DropdownButtonFormField<String>(
-                                initialValue: _selectedRole,
-                                decoration: const InputDecoration(
-                                  labelText: 'Peran Pengguna',
-                                  prefixIcon: Icon(Icons.badge_outlined),
-                                  border: OutlineInputBorder(),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        activeUsername != null &&
+                                                activeUsername.isNotEmpty
+                                            ? 'Masuk sebagai $activeUsername'
+                                            : 'Sesi aktif terdeteksi',
+                                        style: const TextStyle(
+                                          fontFamily: suppliersFont,
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w800,
+                                          color: SupplierColors.ink,
+                                        ),
+                                      ),
+                                      if (activeRole != null &&
+                                          activeRole.isNotEmpty) ...[
+                                        const SizedBox(height: 4),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 3,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: SupplierColors.badgeBlueBg,
+                                            borderRadius: BorderRadius.circular(
+                                              999,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            'Peran: $activeRole',
+                                            style: const TextStyle(
+                                              fontFamily: suppliersFont,
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w800,
+                                              color: SupplierColors.badgeBlueFg,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
                                 ),
-                                items: const [
-                                  DropdownMenuItem(
-                                    value: 'UMKM',
-                                    child: Text('UMKM (Pembeli Patungan)'),
-                                  ),
-                                  DropdownMenuItem(
-                                    value: 'SUPPLIER',
-                                    child: Text('Supplier (Pemasok Kemasan)'),
-                                  ),
-                                ],
-                                onChanged: _isLoading
+                              ],
+                            ),
+                            if (isSupplier) ...[
+                              const SizedBox(height: 14),
+                              FilledButton(
+                                onPressed: _isLoading
                                     ? null
-                                    : (value) {
-                                        if (value != null) {
-                                          setState(() {
-                                            _selectedRole = value;
-                                          });
-                                        }
-                                      },
+                                    : () => Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) =>
+                                              const SupplierProfilePage(),
+                                        ),
+                                      ),
+                                child: const Text('Kelola Profil Saya'),
                               ),
                             ],
-                            const SizedBox(height: 20),
-                            FilledButton(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: WrapUpColors.green,
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 14,
+                            const SizedBox(height: 10),
+                            OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: SupplierColors.red,
+                                side: const BorderSide(
+                                  color: SupplierColors.red,
                                 ),
                               ),
-                              onPressed: _isLoading ? null : _handleSubmit,
-                              child: _isLoading
-                                  ? const SizedBox(
-                                      height: 20,
-                                      width: 20,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: Colors.white,
-                                      ),
-                                    )
-                                  : Text(
-                                      _isRegisterMode ? 'Daftar' : 'Masuk',
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                            ),
-                            const SizedBox(height: 8),
-                            TextButton(
-                              onPressed: _isLoading
-                                  ? null
-                                  : () {
-                                      setState(() {
-                                        _isRegisterMode = !_isRegisterMode;
-                                        _formKey.currentState?.reset();
-                                      });
-                                    },
-                              child: Text(
-                                _isRegisterMode
-                                    ? 'Sudah punya akun? Masuk'
-                                    : 'Belum punya akun? Daftar sekarang',
-                              ),
+                              onPressed: _isLoading ? null : _handleLogout,
+                              icon: const Icon(Icons.logout, size: 16),
+                              label: const Text('Keluar'),
                             ),
                           ],
                         ),
+                      )
+                    else
+                      // tampilkan form masuk atau daftar hanya ketika belum login
+                      SupplierGlowCard(
+                        radius: 28,
+                        border: 3,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 16,
+                        ),
+                        child: Form(
+                          key: _formKey,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              const SupplierFieldLabel('Username *'),
+                              TextFormField(
+                                key: const ValueKey('auth_username'),
+                                controller: _usernameController,
+                                enabled: !_isLoading,
+                                decoration: supplierFieldDecoration(
+                                  hint: 'Username',
+                                ),
+                                textInputAction: TextInputAction.next,
+                                validator: (value) {
+                                  if (value == null || value.trim().isEmpty) {
+                                    return 'Username wajib diisi';
+                                  }
+                                  return null;
+                                },
+                              ),
+                              if (_isRegisterMode) ...[
+                                const SizedBox(height: 10),
+                                const SupplierFieldLabel('Email'),
+                                TextFormField(
+                                  key: const ValueKey('auth_email'),
+                                  controller: _emailController,
+                                  enabled: !_isLoading,
+                                  keyboardType: TextInputType.emailAddress,
+                                  decoration: supplierFieldDecoration(
+                                    hint: 'nama@contoh.com',
+                                  ),
+                                  textInputAction: TextInputAction.next,
+                                  validator: (value) {
+                                    final text = (value ?? '').trim();
+                                    if (text.isNotEmpty &&
+                                        !text.contains('@')) {
+                                      return 'Format email tidak valid';
+                                    }
+                                    return null;
+                                  },
+                                ),
+                                const SizedBox(height: 10),
+                                const SupplierFieldLabel('Peran *'),
+                                DropdownButtonFormField<String>(
+                                  key: const ValueKey('auth_role'),
+                                  initialValue: _selectedRole,
+                                  icon: const Icon(
+                                    Icons.keyboard_arrow_down,
+                                    color: SupplierColors.ink,
+                                  ),
+                                  decoration: supplierFieldDecoration(
+                                    hint: 'UMKM',
+                                  ),
+                                  items: const [
+                                    DropdownMenuItem(
+                                      value: 'UMKM',
+                                      child: Text('UMKM'),
+                                    ),
+                                    DropdownMenuItem(
+                                      value: 'SUPPLIER',
+                                      child: Text('Supplier'),
+                                    ),
+                                  ],
+                                  onChanged: _isLoading
+                                      ? null
+                                      : (value) {
+                                          if (value != null) {
+                                            setState(() {
+                                              _selectedRole = value;
+                                            });
+                                          }
+                                        },
+                                ),
+                              ],
+                              const SizedBox(height: 10),
+                              const SupplierFieldLabel('Password *'),
+                              TextFormField(
+                                key: const ValueKey('auth_password'),
+                                controller: _passwordController,
+                                enabled: !_isLoading,
+                                obscureText: _obscurePassword,
+                                decoration: supplierFieldDecoration(
+                                  hint: '••••••••',
+                                  suffixIcon: IconButton(
+                                    icon: Icon(
+                                      _obscurePassword
+                                          ? Icons.visibility_off_outlined
+                                          : Icons.visibility_outlined,
+                                      size: 18,
+                                    ),
+                                    onPressed: () {
+                                      setState(() {
+                                        _obscurePassword = !_obscurePassword;
+                                      });
+                                    },
+                                  ),
+                                ),
+                                textInputAction: _isRegisterMode
+                                    ? TextInputAction.next
+                                    : TextInputAction.done,
+                                onFieldSubmitted: _isRegisterMode
+                                    ? null
+                                    : (_) => _handleSubmit(),
+                                validator: (value) {
+                                  if (value == null || value.isEmpty) {
+                                    return 'Password wajib diisi';
+                                  }
+                                  if (_isRegisterMode && value.length < 8) {
+                                    return 'Password minimal 8 karakter';
+                                  }
+                                  return null;
+                                },
+                              ),
+                              if (_isRegisterMode) ...[
+                                const SizedBox(height: 10),
+                                const SupplierFieldLabel('Ulangi Password *'),
+                                TextFormField(
+                                  key: const ValueKey('auth_confirm_password'),
+                                  controller: _confirmPasswordController,
+                                  enabled: !_isLoading,
+                                  obscureText: _obscureConfirmPassword,
+                                  decoration: supplierFieldDecoration(
+                                    hint: '••••••••',
+                                    suffixIcon: IconButton(
+                                      icon: Icon(
+                                        _obscureConfirmPassword
+                                            ? Icons.visibility_off_outlined
+                                            : Icons.visibility_outlined,
+                                        size: 18,
+                                      ),
+                                      onPressed: () {
+                                        setState(() {
+                                          _obscureConfirmPassword =
+                                              !_obscureConfirmPassword;
+                                        });
+                                      },
+                                    ),
+                                  ),
+                                  onFieldSubmitted: (_) => _handleSubmit(),
+                                  validator: (value) {
+                                    if (value == null || value.isEmpty) {
+                                      return 'Konfirmasi password wajib diisi';
+                                    }
+                                    if (value != _passwordController.text) {
+                                      return 'Password tidak cocok';
+                                    }
+                                    return null;
+                                  },
+                                ),
+                              ],
+                              const SizedBox(height: 12),
+                              FilledButton(
+                                onPressed: _isLoading ? null : _handleSubmit,
+                                child: _isLoading
+                                    ? const SizedBox(
+                                        height: 18,
+                                        width: 18,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: Colors.white,
+                                        ),
+                                      )
+                                    : Text(_isRegisterMode ? 'Daftar' : 'Masuk'),
+                              ),
+                              const SizedBox(height: 10),
+                              OutlinedButton(
+                                onPressed: _isLoading ? null : _toggleAuthMode,
+                                child: Text(
+                                  _isRegisterMode
+                                      ? 'Sudah punya akun? Masuk'
+                                      : 'Belum punya akun? Daftar',
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-              ],
+                    const SizedBox(height: 18),
+                    const SupplierFooter(),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
