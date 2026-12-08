@@ -264,7 +264,8 @@ PreferredSizeWidget groupbuyAppBar(
           child: const Text('Log In'),
         )
       else ...[
-        if (showName)
+        // Di HP sempit cukup avatar, supaya nama tidak menabrak logo.
+        if (showName && MediaQuery.sizeOf(context).width >= 360)
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: ConstrainedBox(
@@ -301,12 +302,15 @@ PreferredSizeWidget groupbuyAppBar(
   );
 }
 
-/// Tab bar bawah sesuai Figma. Tab Patungan selalu aktif karena hanya dipakai modul ini.
+/// Tab bar bawah sesuai Figma. Tab Patungan aktif, kecuali di Beranda.
 class GroupbuyNavBar extends StatelessWidget {
   /// true di halaman daftar, supaya tab Patungan tidak memuat ulang halaman yang sama.
   final bool atList;
 
-  const GroupbuyNavBar({super.key, this.atList = false});
+  /// true di Beranda: tidak ada tab yang aktif.
+  final bool home;
+
+  const GroupbuyNavBar({super.key, this.atList = false, this.home = false});
 
   void _open(BuildContext context, Widget page) => Navigator.pushAndRemoveUntil(
     context,
@@ -317,7 +321,7 @@ class GroupbuyNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget item(String label, String icon, Widget? Function() page) {
-      final active = label == 'Patungan';
+      final active = !home && label == 'Patungan';
       final color = active ? GroupbuyColors.ink : GroupbuyColors.muted;
       return Expanded(
         child: InkWell(
