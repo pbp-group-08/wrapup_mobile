@@ -57,17 +57,44 @@ void main() {
     }
   });
 
-  testWidgets('Batas waktu: pilihan cepat dan jam', (tester) async {
+  testWidgets('Batas waktu: pilih tanggal di kalender', (tester) async {
     final now = DateTime.now();
+    final start = DateTime(now.year, now.month, now.day + 7, 14, 30);
+    final target = DateTime(now.year, now.month, now.day + 8);
     final results = await open(
       tester,
-      (c) => showDeadlineSheet(c, initial: now),
+      (c) => showDeadlineSheet(c, initial: start),
       textScale: 1.3,
     );
-    await press(tester, find.text('2 minggu'));
-    await press(tester, find.text('12.00'));
+    expect(find.text('1 minggu'), findsNothing);
+    expect(find.text('09.00'), findsNothing);
+    if (target.month != start.month) {
+      await press(tester, find.byTooltip('Bulan berikutnya'));
+    }
+    await press(
+      tester,
+      find.byKey(ValueKey('day-${target.month}-${target.day}')),
+    );
     await press(tester, find.textContaining('Pakai '));
-    expect(results, [DateTime(now.year, now.month, now.day + 14, 12)]);
+    expect(results, [DateTime(target.year, target.month, target.day, 14, 30)]);
+  });
+
+  testWidgets('Batas waktu: jam bebas lewat roda', (tester) async {
+    final now = DateTime.now();
+    final start = DateTime(now.year, now.month, now.day + 7, 14, 30);
+    final results = await open(
+      tester,
+      (c) => showDeadlineSheet(c, initial: start),
+    );
+    final minutes = find.byKey(const ValueKey('wheel-menit'));
+    await tester.ensureVisible(minutes);
+    await tester.pumpAndSettle();
+    await tester.drag(minutes, const Offset(0, -34 * 3));
+    await tester.pumpAndSettle();
+    await press(tester, find.textContaining('Pakai '));
+    final picked = results.single as DateTime;
+    expect(picked.hour, 14, reason: 'jam awal dipertahankan');
+    expect(picked.minute, greaterThan(30));
   });
 
   testWidgets('Batas waktu tidak pernah di masa lalu', (tester) async {

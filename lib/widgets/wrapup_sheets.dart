@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoPicker;
 import 'package:flutter/material.dart';
 
 /// Komponen bersama pengganti dialog, dropdown, pemilih waktu, dan spinner bawaan
@@ -304,13 +305,8 @@ const _months = [
   'Desember',
 ];
 
-/// Jam yang bisa dipilih untuk batas waktu.
-const deadlineHours = [
-  TimeOfDay(hour: 9, minute: 0),
-  TimeOfDay(hour: 12, minute: 0),
-  TimeOfDay(hour: 18, minute: 0),
-  TimeOfDay(hour: 23, minute: 59),
-];
+/// Jam bawaan kalau jam awal sudah lewat.
+const _endOfDay = TimeOfDay(hour: 23, minute: 59);
 
 /// Tanggal dan jam dalam satu sheet. Hasilnya selalu di masa depan dan paling
 /// lama [maxDays] hari dari sekarang.
@@ -342,7 +338,7 @@ class _DeadlinePickerState extends State<_DeadlinePicker> {
   // Sehari sebelum batas, supaya semua jam di hari terakhir tetap sah.
   late final DateTime _last = _plus(widget.maxDays - 1);
   // Lewat jam 23.59 hari ini tidak punya pilihan jam lagi.
-  late final DateTime _first = _at(_today, deadlineHours.last).isAfter(_now)
+  late final DateTime _first = _at(_today, _endOfDay).isAfter(_now)
       ? _today
       : _plus(1);
 
@@ -356,6 +352,9 @@ class _DeadlinePickerState extends State<_DeadlinePicker> {
   DateTime _at(DateTime date, TimeOfDay time) =>
       DateTime(date.year, date.month, date.day, time.hour, time.minute);
 
+  late final FixedExtentScrollController _hours;
+  late final FixedExtentScrollController _minutes;
+
   @override
   void initState() {
     super.initState();
@@ -363,39 +362,54 @@ class _DeadlinePickerState extends State<_DeadlinePicker> {
     var date = DateTime(i.year, i.month, i.day);
     if (date.isBefore(_first)) date = _first;
     if (date.isAfter(_last)) date = _last;
-    _time = deadlineHours.firstWhere(
-      (t) => t.hour == i.hour && t.minute == i.minute,
-      orElse: () => deadlineHours.last,
-    );
-    _select(date);
+    _time = TimeOfDay(hour: i.hour, minute: i.minute);
+    _date = date;
+    _month = DateTime(date.year, date.month);
+    if (!_at(date, _time).isAfter(_now)) _time = _endOfDay;
+    _hours = FixedExtentScrollController(initialItem: _time.hour);
+    _minutes = FixedExtentScrollController(initialItem: _time.minute);
+  }
+
+  @override
+  void dispose() {
+    _hours.dispose();
+    _minutes.dispose();
+    super.dispose();
   }
 
   void _select(DateTime date) {
     _date = date;
     _month = DateTime(date.year, date.month);
-    if (!_at(date, _time).isAfter(_now)) _time = deadlineHours.last;
   }
 
-  Widget _chip(String label, bool selected, VoidCallback? onTap) {
-    return Material(
-      color: selected ? _ink : Colors.white,
-      shape: StadiumBorder(side: BorderSide(color: selected ? _ink : _line)),
-      child: InkWell(
-        customBorder: const StadiumBorder(),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            style: _text(
-              12,
-              FontWeight.w800,
-              selected
-                  ? Colors.white
-                  : (onTap == null ? const Color(0xFFB9C0BD) : _ink),
-            ),
-          ),
+  Widget _wheel(
+    String name,
+    FixedExtentScrollController controller,
+    int count,
+    ValueChanged<int> onChanged,
+  ) {
+    return SizedBox(
+      width: 72,
+      child: Semantics(
+        label: name,
+        child: CupertinoPicker(
+          key: ValueKey('wheel-$name'),
+          scrollController: controller,
+          itemExtent: 34,
+          looping: true,
+          selectionOverlay: null,
+          // Perputaran melewati ujung mengembalikan indeks di luar rentang.
+          onSelectedItemChanged: (i) => setState(() => onChanged(i % count)),
+          children: [
+            for (var i = 0; i < count; i++)
+              Center(
+                child: Text(
+                  i.toString().padLeft(2, '0'),
+                  textScaler: TextScaler.noScaling,
+                  style: _text(20, FontWeight.w800),
+                ),
+              ),
+          ],
         ),
       ),
     );
@@ -459,24 +473,6 @@ class _DeadlinePickerState extends State<_DeadlinePicker> {
       children: [
         Text('Batas waktu', style: _text(22, FontWeight.w800)),
         const SizedBox(height: 10),
-        Wrap(
-          spacing: 7,
-          runSpacing: 7,
-          children: [
-            for (final (label, days) in const [
-              ('3 hari', 3),
-              ('1 minggu', 7),
-              ('2 minggu', 14),
-              ('1 bulan', 30),
-            ])
-              _chip(
-                label,
-                _date == _plus(days),
-                () => setState(() => _select(_plus(days))),
-              ),
-          ],
-        ),
-        const SizedBox(height: 8),
         Row(
           children: [
             IconButton(
@@ -529,27 +525,50 @@ class _DeadlinePickerState extends State<_DeadlinePicker> {
         const SizedBox(height: 10),
         Text('Jam (WIB)', style: _text(13, FontWeight.w800)),
         const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final time in deadlineHours)
-              _chip(
-                clock(time),
-                _time == time,
-                _at(_date, time).isAfter(_now)
-                    ? () => setState(() => _time = time)
-                    : null,
+        SizedBox(
+          height: 108,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Container(
+                height: 36,
+                decoration: BoxDecoration(
+                  color: _soft,
+                  borderRadius: BorderRadius.circular(999),
+                ),
               ),
-          ],
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  _wheel(
+                    'jam',
+                    _hours,
+                    24,
+                    (h) => _time = TimeOfDay(hour: h, minute: _time.minute),
+                  ),
+                  Text(':', style: _text(20, FontWeight.w800)),
+                  _wheel(
+                    'menit',
+                    _minutes,
+                    60,
+                    (m) => _time = TimeOfDay(hour: _time.hour, minute: m),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 12),
         FilledButton(
           style: _filled(_ink),
-          onPressed: () => Navigator.pop(context, _at(_date, _time)),
+          onPressed: _at(_date, _time).isAfter(_now)
+              ? () => Navigator.pop(context, _at(_date, _time))
+              : null,
           child: Text(
-            'Pakai ${_date.day} ${_months[_date.month - 1].substring(0, 3)}, '
-            '${clock(_time)}',
+            _at(_date, _time).isAfter(_now)
+                ? 'Pakai ${_date.day} ${_months[_date.month - 1].substring(0, 3)}, '
+                      '${clock(_time)}'
+                : 'Jam itu sudah lewat',
           ),
         ),
       ],
