@@ -46,21 +46,36 @@ Future<DateTime?> pickDeadline(BuildContext context, DateTime initial) async {
 }
 
 Future<bool> confirm(BuildContext context, String title, String message) async {
+  final theme = groupbuyTheme(context);
   final result = await showDialog<bool>(
     context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(title),
-      content: Text(message),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx, false),
-          child: const Text('Tidak'),
+    // Dialog dibuka di luar tema halaman, jadi tema modul dipasang lagi di sini.
+    builder: (ctx) => Theme(
+      data: theme.copyWith(
+        colorScheme: theme.colorScheme.copyWith(primary: GroupbuyColors.ink),
+      ),
+      child: AlertDialog(
+        backgroundColor: Colors.white,
+        title: Text(
+          title,
+          style: const TextStyle(
+            fontFamily: groupbuyFont,
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+          ),
         ),
-        FilledButton(
-          onPressed: () => Navigator.pop(ctx, true),
-          child: const Text('Ya'),
-        ),
-      ],
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Tidak'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Ya'),
+          ),
+        ],
+      ),
     ),
   );
   return result ?? false;
