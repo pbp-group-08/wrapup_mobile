@@ -256,6 +256,45 @@ void main() {
       expect(find.text('umkm_kemasan_panjang_sekali'), findsNothing);
       expect(find.byType(CircleAvatar), findsOneWidget);
     });
+
+    testWidgets(
+        'Hapus ulasan memakai showConfirmSheet dan pemilih supplier memakai showPickerSheet',
+        (tester) async {
+      tester.view.physicalSize = const Size(390, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final fakeRequest = _FakeCookieRequest(
+        reviewsPayload: {
+          'results': [sampleReviewJson],
+        },
+        loggedInUser: {'id': 5, 'username': 'umkm_kue', 'role': 'UMKM'},
+      );
+
+      await tester.pumpWidget(
+        Provider<CookieRequest>.value(
+          value: fakeRequest,
+          child: const MaterialApp(
+            home: ReviewsPage(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Buka showPickerSheet pemilih pemasok dari header
+      await tester.tap(find.byKey(const ValueKey('supplier_picker_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('Pilih pemasok'), findsOneWidget);
+      await tester.tap(find.text('Eco Pack Jaya').last);
+      await tester.pumpAndSettle();
+
+      // Buka showConfirmSheet hapus ulasan (bukan AlertDialog bawaan)
+      await tester.tap(find.text('Hapus'));
+      await tester.pumpAndSettle();
+      expect(find.text('Hapus ulasan ini?'), findsOneWidget);
+      expect(find.text('Hapus Ulasan'), findsOneWidget);
+      expect(find.text('Tidak jadi'), findsOneWidget);
+    });
   });
 }
 

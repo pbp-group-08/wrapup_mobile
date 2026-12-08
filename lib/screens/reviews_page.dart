@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../config.dart';
 import '../models/review.dart';
 import '../widgets/app_drawer.dart';
+import '../widgets/wrapup_sheets.dart';
 import 'login_page.dart';
 import 'reviews_style.dart';
 
@@ -166,68 +167,32 @@ class _ReviewsPageState extends State<ReviewsPage> {
     return 'Pemasok #$_selectedSupplierId';
   }
 
+  static const _allSuppliersOption = SupplierOption(
+    id: -1,
+    businessName: 'Semua Pemasok',
+  );
+
   Future<void> _openSupplierPicker() async {
     if (_suppliers.isEmpty) await _fetchSuppliers();
     if (!mounted) return;
 
-    final picked = await showModalBottomSheet<int?>(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Pilih Pemasok',
-                    style: TextStyle(
-                      fontFamily: reviewsFont,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: ReviewColors.ink,
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close, size: 20),
-                    onPressed: () => Navigator.pop(ctx, _selectedSupplierId),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Flexible(
-                child: ListView(
-                  shrinkWrap: true,
-                  children: [
-                    _SupplierTile(
-                      title: 'Semua Pemasok',
-                      selected: _selectedSupplierId == null,
-                      onTap: () => Navigator.pop(ctx, -1),
-                    ),
-                    for (final s in _suppliers)
-                      _SupplierTile(
-                        title: s.businessName,
-                        selected: _selectedSupplierId == s.id,
-                        onTap: () => Navigator.pop(ctx, s.id),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    final options = <SupplierOption>[_allSuppliersOption, ..._suppliers];
+    final current = _selectedSupplierId == null
+        ? _allSuppliersOption
+        : options
+              .where((s) => s.id == _selectedSupplierId)
+              .firstOrNull;
+
+    final picked = await showPickerSheet<SupplierOption>(
+      context,
+      title: 'Pilih pemasok',
+      options: options,
+      selected: current,
+      labelOf: (s) => s.businessName,
     );
 
     if (picked == null || !mounted) return;
-    final nextId = picked == -1 ? null : picked;
+    final nextId = picked.id == -1 ? null : picked.id;
     if (nextId != _selectedSupplierId) {
       setState(() {
         _selectedSupplierId = nextId;
@@ -301,48 +266,14 @@ class _ReviewsPageState extends State<ReviewsPage> {
   }
 
   Future<void> _deleteReview(Review review) async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => Theme(
-        data: reviewsTheme(context),
-        child: AlertDialog(
-          backgroundColor: Colors.white,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-          title: const Text(
-            'Hapus Ulasan',
-            style: TextStyle(
-              fontFamily: reviewsFont,
-              fontWeight: FontWeight.w800,
-              color: ReviewColors.ink,
-            ),
-          ),
-          content: Text(
-            'Yakin ingin menghapus ulasan Anda untuk ${review.supplierName}?',
-            style: const TextStyle(
-              fontFamily: reviewsFont,
-              color: ReviewColors.muted,
-            ),
-          ),
-          actions: [
-            OutlinedButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Batal'),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: ReviewColors.danger,
-                minimumSize: const Size(0, 38),
-                padding: const EdgeInsets.symmetric(horizontal: 18),
-              ),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Hapus'),
-            ),
-          ],
-        ),
-      ),
+    final confirm = await showConfirmSheet(
+      context,
+      title: 'Hapus ulasan ini?',
+      message: 'Ulasan Anda untuk ${review.supplierName} akan dihapus permanen.',
+      confirmLabel: 'Hapus Ulasan',
+      icon: Icons.delete_outline_rounded,
     );
-    if (confirm != true || !mounted) return;
+    if (!confirm || !mounted) return;
 
     try {
       final request = context.read<CookieRequest>();
@@ -392,7 +323,10 @@ class _ReviewsPageState extends State<ReviewsPage> {
             future: _reviewsFuture,
             builder: (context, snapshot) {
               if (snapshot.connectionState != ConnectionState.done) {
-                return const Center(child: CircularProgressIndicator());
+                return const SingleChildScrollView(
+                  padding: EdgeInsets.only(top: 16),
+                  child: SkeletonCards(count: 2),
+                );
               }
               if (snapshot.hasError) {
                 return _Message(
@@ -743,39 +677,6 @@ class _ReviewsPageState extends State<ReviewsPage> {
       ),
       onChanged: (_) => setState(() {}),
       onSubmitted: (_) => _refresh(),
-    );
-  }
-}
-
-class _SupplierTile extends StatelessWidget {
-  final String title;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _SupplierTile({
-    required this.title,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-      title: Text(
-        title,
-        style: TextStyle(
-          fontFamily: reviewsFont,
-          fontSize: 14,
-          fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-          color: ReviewColors.ink,
-        ),
-      ),
-      trailing: selected
-          ? const Icon(Icons.check_circle, color: ReviewColors.ink, size: 20)
-          : null,
-      onTap: onTap,
     );
   }
 }
@@ -1207,33 +1108,56 @@ class _ReviewFormSheetState extends State<_ReviewFormSheet> {
                   ),
                 )
               else
-                DropdownButtonFormField<int>(
-                  initialValue: _supplierId,
-                  isExpanded: true,
-                  decoration: InputDecoration(
-                    border: roundedBorder(ReviewColors.ink),
-                    enabledBorder: roundedBorder(ReviewColors.ink),
-                    focusedBorder: roundedBorder(ReviewColors.blue, 1.8),
-                  ),
-                  items: widget.suppliers
-                      .map(
-                        (s) => DropdownMenuItem(
-                          value: s.id,
-                          child: Text(
-                            s.businessName,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontFamily: reviewsFont,
-                              fontWeight: FontWeight.w700,
-                            ),
+                FormField<SupplierOption>(
+                  validator: (_) => _supplierId == null ? 'Pilih pemasok' : null,
+                  builder: (field) {
+                    final current = widget.suppliers
+                        .where((s) => s.id == _supplierId)
+                        .firstOrNull;
+                    return InkWell(
+                      key: const ValueKey('review_supplier_field'),
+                      borderRadius: BorderRadius.circular(999),
+                      onTap: () async {
+                        FocusScope.of(context).unfocus();
+                        final picked = await showPickerSheet<SupplierOption>(
+                          context,
+                          title: 'Pilih pemasok',
+                          options: widget.suppliers,
+                          selected: current,
+                          labelOf: (s) => s.businessName,
+                        );
+                        if (picked == null || !mounted) return;
+                        setState(() {
+                          _supplierId = picked.id;
+                        });
+                        field.didChange(picked);
+                      },
+                      child: InputDecorator(
+                        decoration: InputDecoration(
+                          errorText: field.errorText,
+                          border: roundedBorder(ReviewColors.ink),
+                          enabledBorder: roundedBorder(ReviewColors.ink),
+                          focusedBorder: roundedBorder(ReviewColors.blue, 1.8),
+                          suffixIcon: const Icon(
+                            Icons.unfold_more,
+                            color: ReviewColors.ink,
                           ),
                         ),
-                      )
-                      .toList(),
-                  onChanged: (val) => setState(() {
-                    _supplierId = val;
-                  }),
-                  validator: (val) => val == null ? 'Pilih pemasok' : null,
+                        child: Text(
+                          current?.businessName ?? 'Pilih pemasok...',
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: reviewsFont,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: current == null
+                                ? ReviewColors.muted
+                                : ReviewColors.ink,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
                 ),
               const SizedBox(height: 16),
               const Text(
@@ -1317,14 +1241,7 @@ class _ReviewFormSheetState extends State<_ReviewFormSheet> {
               FilledButton(
                 onPressed: _isSubmitting ? null : _submit,
                 child: _isSubmitting
-                    ? const SizedBox(
-                        height: 18,
-                        width: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
+                    ? const LoadingDots(color: Colors.white)
                     : Text(widget.isEdit ? 'Simpan Perubahan' : 'Kirim Ulasan'),
               ),
             ],
