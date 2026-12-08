@@ -9,17 +9,48 @@ class WrapUpColors {
   static const cream = Color(0xFFF6F7ED);
 }
 
+const _ink = Color(0xFF262626);
+
 ThemeData buildWrapUpTheme() {
+  // Komponen bawaan (dialog, spinner, tarik-refresh, menu) memakai warna ini di
+  // semua modul, supaya tidak ada rona hijau bawaan Material.
   final scheme = ColorScheme.fromSeed(
     seedColor: WrapUpColors.green,
-    primary: WrapUpColors.navy,
+    primary: _ink,
     secondary: WrapUpColors.green,
     tertiary: WrapUpColors.lime,
     surface: Colors.white,
+    surfaceTint: Colors.transparent,
+    surfaceContainerLowest: Colors.white,
+    surfaceContainerLow: Colors.white,
+    surfaceContainer: Colors.white,
+    surfaceContainerHigh: Colors.white,
+    surfaceContainerHighest: const Color(0xFFF6F8F6),
   );
 
   return ThemeData(
     useMaterial3: true,
+    fontFamily: 'PlusJakartaSans',
+    splashFactory: InkRipple.splashFactory,
+    dialogTheme: DialogThemeData(
+      backgroundColor: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      titleTextStyle: const TextStyle(
+        fontFamily: 'PlusJakartaSans',
+        color: _ink,
+        fontSize: 18,
+        fontWeight: FontWeight.w800,
+      ),
+    ),
+    progressIndicatorTheme: const ProgressIndicatorThemeData(
+      color: _ink,
+      refreshBackgroundColor: Color(0xFFF1FF62),
+      strokeCap: StrokeCap.round,
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+    ),
     colorScheme: scheme,
     scaffoldBackgroundColor: WrapUpColors.cream,
     appBarTheme: const AppBarTheme(

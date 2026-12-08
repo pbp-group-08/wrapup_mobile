@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../models/campaign.dart';
 import '../services/groupbuy_api.dart';
+import '../widgets/wrapup_sheets.dart';
 import 'groupbuy_widgets.dart';
 
 /// Detail kampanye: peserta, gabung / ubah jumlah, batal komitmen, ubah deadline, hapus.
@@ -104,12 +105,14 @@ class _GroupbuyDetailPageState extends State<GroupbuyDetailPage> {
 
   Future<void> _cancel(Campaign c, Participant mine) async {
     final isCreator = c.creator == _user?.username;
-    final ok = await confirm(
+    final ok = await showConfirmSheet(
       context,
-      'Batalkan komitmen?',
-      isCreator
+      title: isCreator ? 'Batalkan kampanye ini?' : 'Batalkan komitmen?',
+      message: isCreator
           ? 'Anda pembuat kampanye ini. Membatalkan komitmen juga membatalkan kampanyenya.'
           : 'Komitmen ${mine.qty} pcs Anda akan dihapus.',
+      confirmLabel: isCreator ? 'Batalkan kampanye' : 'Batalkan komitmen',
+      cancelLabel: 'Tetap lanjut',
     );
     if (!ok || !mounted) return;
     await _run(() async {
@@ -133,10 +136,12 @@ class _GroupbuyDetailPageState extends State<GroupbuyDetailPage> {
   }
 
   Future<void> _delete(Campaign c) async {
-    final ok = await confirm(
+    final ok = await showConfirmSheet(
       context,
-      'Batalkan kampanye?',
-      'Kampanye dan semua komitmennya akan dihapus.',
+      title: 'Batalkan kampanye?',
+      message: 'Kampanye dan semua komitmennya akan dihapus.',
+      confirmLabel: 'Batalkan kampanye',
+      cancelLabel: 'Tetap lanjut',
     );
     if (!ok || !mounted) return;
     await _run(() async {
@@ -165,7 +170,7 @@ class _GroupbuyDetailPageState extends State<GroupbuyDetailPage> {
                   onRetry: _load,
                 )
               : c == null
-              ? const Center(child: CircularProgressIndicator())
+              ? const SingleChildScrollView(child: SkeletonCards())
               : FadeIn(
                   child: RefreshIndicator(
                     onRefresh: _load,
