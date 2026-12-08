@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../widgets/menu_nav_item.dart';
 import 'catalog_page.dart';
 import 'groupbuy_page.dart';
 import 'login_page.dart';
@@ -201,47 +202,38 @@ PreferredSizeWidget groupbuyAppBar(
     automaticallyImplyLeading: false,
     toolbarHeight: 52,
     titleSpacing: 20,
-    title: Builder(
-      builder: (context) => InkWell(
-        key: const ValueKey('brand'),
-        onTap: () {
-          final scaffold = Scaffold.maybeOf(context);
-          if (scaffold?.hasDrawer ?? false) scaffold!.openDrawer();
-        },
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
+    title: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Image.asset('assets/branding/logo-mark.png', height: 29),
+        const SizedBox(width: 8),
+        const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Image.asset('assets/branding/logo-mark.png', height: 29),
-            const SizedBox(width: 8),
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'WRAP UP!',
-                  style: TextStyle(
-                    fontFamily: groupbuyFont,
-                    color: GroupbuyColors.ink,
-                    fontSize: 17,
-                    height: 18 / 17,
-                    letterSpacing: -0.65,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                Text(
-                  'Eco Packaging Hub',
-                  style: TextStyle(
-                    fontFamily: groupbuyFont,
-                    fontSize: 9,
-                    height: 13 / 9,
-                    fontWeight: FontWeight.w700,
-                    color: GroupbuyColors.muted,
-                  ),
-                ),
-              ],
+            Text(
+              'WRAP UP!',
+              style: TextStyle(
+                fontFamily: groupbuyFont,
+                color: GroupbuyColors.ink,
+                fontSize: 17,
+                height: 18 / 17,
+                letterSpacing: -0.65,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            Text(
+              'Eco Packaging Hub',
+              style: TextStyle(
+                fontFamily: groupbuyFont,
+                fontSize: 9,
+                height: 13 / 9,
+                fontWeight: FontWeight.w700,
+                color: GroupbuyColors.muted,
+              ),
             ),
           ],
         ),
-      ),
+      ],
     ),
     actions: [
       if (!loaded)
@@ -348,13 +340,17 @@ class GroupbuyNavBar extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 3),
-              Text(
-                label,
-                style: TextStyle(
-                  color: color,
-                  fontSize: 10,
-                  height: 1.5,
-                  fontWeight: active ? FontWeight.w800 : FontWeight.w700,
+              // Lima tab di HP sempit: label mengecil daripada terpotong.
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 10,
+                    height: 1.5,
+                    fontWeight: active ? FontWeight.w800 : FontWeight.w700,
+                  ),
                 ),
               ),
             ],
@@ -371,9 +367,10 @@ class GroupbuyNavBar extends StatelessWidget {
         child: SizedBox(
           height: 64,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 4, 10, 0),
+            padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
             child: Row(
               children: [
+                const MenuNavItem(),
                 item('Katalog', 'tab-katalog', () => const CatalogPage()),
                 item(
                   'Patungan',

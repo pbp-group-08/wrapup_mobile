@@ -66,31 +66,36 @@ class AppDrawer extends StatelessWidget {
             padding: EdgeInsets.zero,
             children: [
               DrawerHeader(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    Image.asset('assets/branding/logo-mark.png', height: 44),
-                    const SizedBox(height: 10),
-                    const Text(
-                      'WRAP UP!',
-                      style: TextStyle(
-                        fontFamily: groupbuyFont,
-                        color: GroupbuyColors.ink,
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
+                // Mengecil kalau huruf HP diperbesar, supaya muat di header.
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.bottomLeft,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Image.asset('assets/branding/logo-mark.png', height: 44),
+                      const SizedBox(height: 10),
+                      const Text(
+                        'WRAP UP!',
+                        style: TextStyle(
+                          fontFamily: groupbuyFont,
+                          color: GroupbuyColors.ink,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
-                    ),
-                    const Text(
-                      'Eco Packaging Hub',
-                      style: TextStyle(
-                        fontFamily: groupbuyFont,
-                        color: GroupbuyColors.muted,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
+                      const Text(
+                        'Eco Packaging Hub',
+                        style: TextStyle(
+                          fontFamily: groupbuyFont,
+                          color: GroupbuyColors.muted,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
               for (final item in [..._items, account])
