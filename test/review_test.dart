@@ -219,6 +219,43 @@ void main() {
 
       expect(find.text('Ulasan baru setelah refresh berhasil tampil!'), findsOneWidget);
     });
+
+    testWidgets(
+        'Header menyembunyikan username di layar sempit (< 360px) + huruf besar tanpa overflow',
+        (tester) async {
+      tester.view.physicalSize = const Size(320, 720);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final fakeRequest = _FakeCookieRequest(
+        reviewsPayload: {'results': []},
+        loggedInUser: {
+          'id': 5,
+          'username': 'umkm_kemasan_panjang_sekali',
+          'role': 'UMKM',
+        },
+      );
+
+      await tester.pumpWidget(
+        Provider<CookieRequest>.value(
+          value: fakeRequest,
+          child: MaterialApp(
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: const TextScaler.linear(1.5),
+              ),
+              child: child!,
+            ),
+            home: const ReviewsPage(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('umkm_kemasan_panjang_sekali'), findsNothing);
+      expect(find.byType(CircleAvatar), findsOneWidget);
+    });
   });
 }
 
