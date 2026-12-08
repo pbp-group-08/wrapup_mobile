@@ -6,9 +6,12 @@ import 'package:provider/provider.dart';
 
 import '../config.dart';
 import '../models/product.dart';
-import '../theme.dart';
+import '../widgets/app_drawer.dart';
+import 'catalog_style.dart';
+import 'groupbuy_page.dart';
 import 'product_form_page.dart';
 
+/// Halaman detail satu produk kemasan dari `/catalog/api/products/<id>/`.
 class ProductDetailPage extends StatefulWidget {
   final int productId;
   final Product? initialProduct;
@@ -120,17 +123,6 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     }
   }
 
-  void _showSnackBar(String message, {required bool isError}) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: isError ? Colors.red.shade700 : WrapUpColors.green,
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
-  }
-
   Future<void> _confirmAndDelete() async {
     final product = _product;
     if (product == null || _isDeleting) return;
@@ -146,7 +138,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
             child: const Text('Batal'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
+            style: FilledButton.styleFrom(backgroundColor: CatalogColors.red),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Hapus'),
           ),
@@ -167,15 +159,16 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
       if (!mounted) return;
 
       if (response is Map && response['error'] != null) {
-        _showSnackBar(response['error'].toString(), isError: true);
+        showCatalogSnackBar(context, response['error'].toString(), isError: true);
       } else if (response is Map && response['deleted'] != null) {
-        _showSnackBar('Produk berhasil dihapus.', isError: false);
+        showCatalogSnackBar(context, 'Produk berhasil dihapus.', isError: false);
         Navigator.pop(context, true);
       } else {
-        _showSnackBar('Gagal menghapus produk.', isError: true);
+        showCatalogSnackBar(context, 'Gagal menghapus produk.', isError: true);
       }
     } catch (e) {
-      _showSnackBar('Gagal menghapus produk: $e', isError: true);
+      if (!mounted) return;
+      showCatalogSnackBar(context, 'Gagal menghapus produk: $e', isError: true);
     } finally {
       if (mounted) setState(() => _isDeleting = false);
     }
@@ -192,7 +185,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
       ),
     );
 
-    if (updated == true) {
+    if (updated == true && mounted) {
       _hasChanges = true;
       await _fetchProductDetail();
     }
@@ -201,39 +194,35 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   @override
   Widget build(BuildContext context) {
     final request = context.watch<CookieRequest>();
+    final activeUsername = request.loggedIn
+        ? request.jsonData['username']?.toString()
+        : null;
     final product = _product;
     final canManage = _canManageProduct(request, product);
 
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) {
-          Navigator.pop(context, _hasChanges);
-        }
-      },
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Detail Produk'),
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back),
-            onPressed: () => Navigator.pop(context, _hasChanges),
+    return Theme(
+      data: catalogTheme(context),
+      child: Builder(
+        builder: (context) => PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) {
+              Navigator.pop(context, _hasChanges);
+            }
+          },
+          child: Scaffold(
+            appBar: catalogAppBar(
+              context,
+              username: activeUsername,
+              onAfterLogin: () {
+                if (mounted) _fetchProductDetail();
+              },
+            ),
+            drawer: const AppDrawer(),
+            bottomNavigationBar: const CatalogNavBar(),
+            body: _buildBody(product, canManage),
           ),
-          actions: [
-            if (canManage) ...[
-              IconButton(
-                tooltip: 'Ubah Produk',
-                icon: const Icon(Icons.edit_outlined),
-                onPressed: _openEditForm,
-              ),
-              IconButton(
-                tooltip: 'Hapus Produk',
-                icon: const Icon(Icons.delete_outline),
-                onPressed: _isDeleting ? null : _confirmAndDelete,
-              ),
-            ],
-          ],
         ),
-        body: _buildBody(product, canManage),
       ),
     );
   }
@@ -250,7 +239,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.error_outline, size: 48, color: Colors.red.shade600),
+              const Icon(Icons.error_outline, size: 48, color: CatalogColors.red),
               const SizedBox(height: 12),
               Text(_errorMessage!, textAlign: TextAlign.center),
               const SizedBox(height: 16),
@@ -268,191 +257,205 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
 
     return RefreshIndicator(
       onRefresh: _fetchProductDetail,
-      child: SingleChildScrollView(
+      child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Card(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        children: [
+          CatalogBackRow(
+            label: 'Katalog',
+            onTap: () => Navigator.pop(context, _hasChanges),
+          ),
+          CatalogGlowCard(
+            radius: 26,
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
                   children: [
-                    Center(
-                      child: Container(
-                        width: 96,
-                        height: 96,
+                    if (product.materialName.isNotEmpty)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
                         decoration: BoxDecoration(
-                          color: WrapUpColors.green.withValues(alpha: 0.12),
-                          shape: BoxShape.circle,
+                          color: CatalogColors.lime,
+                          borderRadius: BorderRadius.circular(999),
                         ),
-                        child: const Icon(
-                          Icons.eco_outlined,
-                          size: 52,
-                          color: WrapUpColors.green,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: WrapUpColors.green.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        product.materialName,
-                        style: const TextStyle(
-                          color: WrapUpColors.green,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      product.name,
-                      style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: WrapUpColors.navy,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        Icon(Icons.storefront, size: 18, color: Colors.grey.shade600),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            product.supplierName,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: Colors.grey.shade700,
-                              fontWeight: FontWeight.w500,
-                            ),
+                        child: Text(
+                          product.materialName,
+                          style: const TextStyle(
+                            fontFamily: catalogFont,
+                            color: CatalogColors.ink,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 11,
                           ),
                         ),
-                      ],
-                    ),
-                    const Divider(height: 28),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _InfoTile(
-                            label: 'Harga Satuan',
-                            value: '${product.formattedPrice} / pcs',
-                            valueColor: WrapUpColors.green,
+                      ),
+                    if (canManage)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: CatalogColors.navActiveBg,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: const Text(
+                          'Produk Anda',
+                          style: TextStyle(
+                            fontFamily: catalogFont,
+                            color: CatalogColors.ink,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 11,
                           ),
                         ),
-                        Expanded(
-                          child: _InfoTile(
-                            label: 'Minimum Order (MOQ)',
-                            value: '${product.minOrder} pcs',
-                            valueColor: WrapUpColors.navy,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const Divider(height: 28),
-                    const Text(
-                      'Deskripsi Produk',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: WrapUpColors.navy,
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      product.description.isNotEmpty
-                          ? product.description
-                          : 'Tidak ada deskripsi tambahan.',
-                      style: TextStyle(
-                        fontSize: 14,
-                        height: 1.5,
-                        color: Colors.grey.shade800,
-                      ),
-                    ),
                   ],
                 ),
+                const SizedBox(height: 12),
+                Text(
+                  product.name,
+                  style: const TextStyle(
+                    fontFamily: catalogFont,
+                    fontSize: 22,
+                    height: 1.2,
+                    letterSpacing: -0.4,
+                    fontWeight: FontWeight.w800,
+                    color: CatalogColors.ink,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  product.supplierName,
+                  style: const TextStyle(
+                    fontFamily: catalogFont,
+                    fontSize: 13,
+                    color: CatalogColors.muted,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'Harga Satuan',
+                  style: TextStyle(
+                    fontFamily: catalogFont,
+                    fontSize: 11,
+                    color: CatalogColors.muted,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  product.formattedPrice,
+                  style: const TextStyle(
+                    fontFamily: catalogFont,
+                    fontSize: 22,
+                    height: 1.15,
+                    letterSpacing: -0.5,
+                    fontWeight: FontWeight.w800,
+                    color: CatalogColors.blue,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Minimum Order (MOQ)',
+                  style: TextStyle(
+                    fontFamily: catalogFont,
+                    fontSize: 11,
+                    color: CatalogColors.muted,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${product.minOrder} pcs',
+                  style: const TextStyle(
+                    fontFamily: catalogFont,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: CatalogColors.ink,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          CatalogGlowCard(
+            radius: 26,
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Deskripsi',
+                  style: TextStyle(
+                    fontFamily: catalogFont,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: CatalogColors.ink,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  product.description.isNotEmpty
+                      ? product.description
+                      : 'Tidak ada deskripsi tambahan.',
+                  style: const TextStyle(
+                    fontFamily: catalogFont,
+                    fontSize: 13,
+                    height: 1.55,
+                    color: CatalogColors.muted,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          if (canManage)
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton(
+                    onPressed: _openEditForm,
+                    child: const Text('Ubah Produk'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: CatalogColors.red,
+                      side: const BorderSide(color: CatalogColors.red, width: 1.2),
+                    ),
+                    onPressed: _isDeleting ? null : _confirmAndDelete,
+                    child: Text(_isDeleting ? 'Menghapus...' : 'Hapus'),
+                  ),
+                ),
+              ],
+            )
+          else
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const GroupbuyPage()),
+                ),
+                child: const Text('Lihat Program Patungan'),
               ),
             ),
-            if (canManage) ...[
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        side: const BorderSide(color: WrapUpColors.navy),
-                        foregroundColor: WrapUpColors.navy,
-                      ),
-                      onPressed: _openEditForm,
-                      icon: const Icon(Icons.edit),
-                      label: const Text('Ubah Produk'),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        backgroundColor: Colors.red.shade700,
-                      ),
-                      onPressed: _isDeleting ? null : _confirmAndDelete,
-                      icon: const Icon(Icons.delete),
-                      label: Text(_isDeleting ? 'Menghapus...' : 'Hapus Produk'),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _InfoTile extends StatelessWidget {
-  final String label;
-  final String value;
-  final Color valueColor;
-
-  const _InfoTile({
-    required this.label,
-    required this.value,
-    required this.valueColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.bold,
-            color: valueColor,
+          const Padding(
+            padding: EdgeInsets.only(top: 18),
+            child: CatalogFooter(),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
