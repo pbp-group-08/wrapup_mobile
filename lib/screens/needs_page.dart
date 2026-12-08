@@ -6,6 +6,7 @@ import '../config.dart';
 import '../models/need.dart';
 import '../theme.dart';
 import '../widgets/app_drawer.dart';
+import '../widgets/need_ui.dart';
 import 'login_page.dart';
 import 'need_detail_page.dart';
 import 'need_form_page.dart';
@@ -26,7 +27,6 @@ class _NeedsPageState extends State<NeedsPage> {
   final TextEditingController _searchController = TextEditingController();
   String _selectedStatus = 'ALL'; // ALL, OPEN, FULFILLED
   bool _onlyMine = false;
-  bool _isSearchVisible = false;
 
   @override
   void initState() {
@@ -63,7 +63,8 @@ class _NeedsPageState extends State<NeedsPage> {
     if (response is Map && response['error'] != null) {
       throw Exception(response['error']);
     }
-    final results = (response['results'] as List? ?? []).cast<Map<String, dynamic>>();
+    final results =
+        (response['results'] as List? ?? []).cast<Map<String, dynamic>>();
     return results.map(Need.fromJson).toList();
   }
 
@@ -126,176 +127,318 @@ class _NeedsPageState extends State<NeedsPage> {
     final isLoggedIn = request.loggedIn;
 
     return Scaffold(
+      backgroundColor: Colors.white,
       appBar: AppBar(
         title: const Text(
           'Papan Kebutuhan',
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
-        actions: [
-          IconButton(
-            icon: Icon(_isSearchVisible ? Icons.filter_alt_off : Icons.filter_list),
-            tooltip: 'Filter & Pencarian',
-            onPressed: () {
-              setState(() {
-                _isSearchVisible = !_isSearchVisible;
-              });
-            },
-          ),
-        ],
       ),
       drawer: const AppDrawer(),
-      body: Column(
-        children: [
-          if (_isSearchVisible) _buildFilterSection(isLoggedIn),
-          Expanded(
-            child: FutureBuilder<List<Need>>(
-              future: _needsFuture,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                if (snapshot.hasError) {
-                  return _Message(
+      body: RefreshIndicator(
+        onRefresh: _refresh,
+        child: FutureBuilder<List<Need>>(
+          future: _needsFuture,
+          builder: (context, snapshot) {
+            final needs = snapshot.data ?? [];
+            final isLoading =
+                snapshot.connectionState == ConnectionState.waiting &&
+                    !snapshot.hasData;
+            final hasError = snapshot.hasError && !snapshot.hasData;
+
+            return ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 92),
+              children: [
+                _buildHeroBanner(),
+                const SizedBox(height: 12),
+                _buildSearchBar(),
+                const SizedBox(height: 12),
+                _buildFilterChips(isLoggedIn),
+                const SizedBox(height: 14),
+                _buildListHeader(isLoading ? null : needs.length),
+                const SizedBox(height: 12),
+                if (isLoading)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 48),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (hasError)
+                  _Message(
                     icon: Icons.cloud_off,
                     text: 'Gagal memuat kebutuhan.\n${snapshot.error}',
                     onRetry: _refresh,
-                  );
-                }
-                final needs = snapshot.data ?? [];
-                if (needs.isEmpty) {
-                  return _Message(
+                  )
+                else if (needs.isEmpty)
+                  _Message(
                     icon: Icons.inbox_outlined,
                     text: _onlyMine
                         ? 'Anda belum memiliki postingan kebutuhan.'
-                        : 'Belum ada kebutuhan kemasan yang cocok dengan filter.',
+                        : 'Belum ada kebutuhan yang diposting.',
                     onRetry: _refresh,
-                  );
-                }
-                return RefreshIndicator(
-                  onRefresh: _refresh,
-                  child: ListView.separated(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: needs.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 12),
-                    itemBuilder: (context, index) {
-                      final item = needs[index];
-                      return NeedCard(
-                        need: item,
-                        onTap: () async {
-                          final updated = await Navigator.push<bool>(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => NeedDetailPage(
-                                needId: item.id,
-                                initialNeed: item,
-                              ),
+                  )
+                else
+                  for (var i = 0; i < needs.length; i++) ...[
+                    NeedCard(
+                      need: needs[i],
+                      onTap: () async {
+                        final updated = await Navigator.push<bool>(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => NeedDetailPage(
+                              needId: needs[i].id,
+                              initialNeed: needs[i],
                             ),
-                          );
-                          if (updated == true) {
-                            _refresh();
-                          }
-                        },
-                      );
-                    },
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
+                          ),
+                        );
+                        if (updated == true) {
+                          _refresh();
+                        }
+                      },
+                    ),
+                    if (i < needs.length - 1) const SizedBox(height: 12),
+                  ],
+              ],
+            );
+          },
+        ),
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _handleCreateNeed,
-        backgroundColor: WrapUpColors.navy,
+        backgroundColor: NeedUiColors.ink,
         foregroundColor: Colors.white,
+        shape: const StadiumBorder(),
         icon: const Icon(Icons.add),
-        label: const Text('Buat Kebutuhan'),
+        label: const Text(
+          'Buat Kebutuhan',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
       ),
     );
   }
 
-  Widget _buildFilterSection(bool isLoggedIn) {
+  Widget _buildHeroBanner() {
     return Container(
-      color: Colors.white,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(26),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [NeedUiColors.heroStart, NeedUiColors.heroEnd],
+        ),
+      ),
+      child: Row(
         children: [
-          TextField(
-            controller: _searchController,
-            decoration: InputDecoration(
-              hintText: 'Cari judul atau jenis kemasan...',
-              prefixIcon: const Icon(Icons.search, size: 20),
-              suffixIcon: _searchController.text.isNotEmpty
-                  ? IconButton(
-                      icon: const Icon(Icons.clear, size: 18),
-                      onPressed: () {
-                        _searchController.clear();
-                        _refresh();
-                      },
-                    )
-                  : null,
-              isDense: true,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            onSubmitted: _onSearchSubmitted,
-          ),
-          const SizedBox(height: 10),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ChoiceChip(
-                  label: const Text('Semua'),
-                  selected: _selectedStatus == 'ALL',
-                  onSelected: (val) {
-                    if (val) {
-                      setState(() => _selectedStatus = 'ALL');
-                      _refresh();
-                    }
-                  },
-                ),
-                const SizedBox(width: 8),
-                ChoiceChip(
-                  label: const Text('Mencari Supplier'),
-                  selected: _selectedStatus == 'OPEN',
-                  onSelected: (val) {
-                    if (val) {
-                      setState(() => _selectedStatus = 'OPEN');
-                      _refresh();
-                    }
-                  },
-                ),
-                const SizedBox(width: 8),
-                ChoiceChip(
-                  label: const Text('Terpenuhi'),
-                  selected: _selectedStatus == 'FULFILLED',
-                  onSelected: (val) {
-                    if (val) {
-                      setState(() => _selectedStatus = 'FULFILLED');
-                      _refresh();
-                    }
-                  },
-                ),
-                if (isLoggedIn) ...[
-                  const SizedBox(width: 12),
-                  FilterChip(
-                    avatar: const Icon(Icons.person, size: 16),
-                    label: const Text('Kebutuhan Saya'),
-                    selected: _onlyMine,
-                    selectedColor: WrapUpColors.lime,
-                    checkmarkColor: WrapUpColors.navy,
-                    onSelected: (val) {
-                      setState(() => _onlyMine = val);
-                      _refresh();
-                    },
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: NeedUiColors.ink, width: 1),
                   ),
-                ],
+                  child: const Text(
+                    'Papan Kebutuhan',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      color: NeedUiColors.ink,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Cari kemasan yang belum ada di katalog?',
+                  softWrap: true,
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    height: 1.2,
+                    letterSpacing: -0.5,
+                    color: NeedUiColors.ink,
+                  ),
+                ),
               ],
             ),
           ),
+          const SizedBox(width: 12),
+          Container(
+            width: 64,
+            height: 64,
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.campaign_outlined,
+              size: 32,
+              color: NeedUiColors.ink,
+            ),
+          ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildSearchBar() {
+    return TextField(
+      controller: _searchController,
+      onChanged: (_) => setState(() {}),
+      onSubmitted: _onSearchSubmitted,
+      textInputAction: TextInputAction.search,
+      style: const TextStyle(fontSize: 13, color: NeedUiColors.ink),
+      decoration: InputDecoration(
+        hintText: 'Judul atau jenis kemasan',
+        hintStyle: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
+          color: NeedUiColors.muted,
+        ),
+        prefixIcon: const Icon(Icons.search, size: 20, color: NeedUiColors.ink),
+        suffixIcon: _searchController.text.isNotEmpty
+            ? IconButton(
+                icon: const Icon(Icons.clear, size: 18, color: NeedUiColors.ink),
+                onPressed: () {
+                  _searchController.clear();
+                  _refresh();
+                },
+              )
+            : null,
+        filled: true,
+        fillColor: Colors.white,
+        isDense: true,
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(999),
+          borderSide: const BorderSide(color: NeedUiColors.ink, width: 1),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(999),
+          borderSide: const BorderSide(color: NeedUiColors.ink, width: 1),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(999),
+          borderSide: const BorderSide(color: NeedUiColors.ink, width: 1.5),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFilterChips(bool isLoggedIn) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          _FilterPill(
+            label: 'Semua',
+            selected: _selectedStatus == 'ALL' && !_onlyMine,
+            onTap: () {
+              setState(() {
+                _selectedStatus = 'ALL';
+                _onlyMine = false;
+              });
+              _refresh();
+            },
+          ),
+          const SizedBox(width: 8),
+          _FilterPill(
+            label: 'Terbuka',
+            selected: _selectedStatus == 'OPEN',
+            onTap: () {
+              setState(() => _selectedStatus = 'OPEN');
+              _refresh();
+            },
+          ),
+          const SizedBox(width: 8),
+          _FilterPill(
+            label: 'Terpenuhi',
+            selected: _selectedStatus == 'FULFILLED',
+            onTap: () {
+              setState(() => _selectedStatus = 'FULFILLED');
+              _refresh();
+            },
+          ),
+          if (isLoggedIn) ...[
+            const SizedBox(width: 8),
+            _FilterPill(
+              label: 'Kebutuhan saya',
+              selected: _onlyMine,
+              onTap: () {
+                setState(() => _onlyMine = !_onlyMine);
+                _refresh();
+              },
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildListHeader(int? count) {
+    return Row(
+      children: [
+        const Expanded(
+          child: Text(
+            'Permintaan Terkini',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: NeedUiColors.blue,
+            ),
+          ),
+        ),
+        if (count != null)
+          Text(
+            '$count kebutuhan',
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: NeedUiColors.muted,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _FilterPill extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _FilterPill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(999),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? NeedUiColors.ink : Colors.white,
+          borderRadius: BorderRadius.circular(999),
+          border: selected
+              ? null
+              : Border.all(color: NeedUiColors.chipBorder, width: 1),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: selected ? Colors.white : NeedUiColors.ink,
+          ),
+        ),
       ),
     );
   }
@@ -313,104 +456,81 @@ class NeedCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      elevation: 1,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
+    return NeedStyledCard(
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Text(
-                      need.title,
-                      style: const TextStyle(
-                        fontSize: 16.0,
-                        fontWeight: FontWeight.bold,
-                        color: WrapUpColors.navy,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
-                    decoration: BoxDecoration(
-                      color: need.isFulfilled ? Colors.green.shade100 : Colors.amber.shade100,
-                      borderRadius: BorderRadius.circular(8.0),
-                    ),
-                    child: Text(
-                      need.statusLabel,
-                      style: TextStyle(
-                        fontSize: 12.0,
-                        fontWeight: FontWeight.bold,
-                        color: need.isFulfilled ? Colors.green.shade800 : Colors.amber.shade900,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6.0),
-              Text(
-                'Oleh: ${need.author} • ${need.formattedDate}',
-                style: TextStyle(
-                  fontSize: 12.0,
-                  color: Colors.grey.shade600,
+              Flexible(
+                child: NeedPillBadge(
+                  label: need.packagingType,
+                  tone: NeedBadgeTone.outline,
                 ),
               ),
-              const SizedBox(height: 8.0),
-              Text(
-                need.description,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 14.0, height: 1.4),
-              ),
-              const Divider(height: 20.0),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.inventory_2_outlined, size: 16, color: WrapUpColors.green),
-                      const SizedBox(width: 4),
-                      Text(
-                        '${need.quantity} pcs',
-                        style: const TextStyle(
-                          fontSize: 13.0,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      const Icon(Icons.location_on_outlined, size: 16, color: Colors.grey),
-                      const SizedBox(width: 2),
-                      Text(
-                        need.city,
-                        style: TextStyle(
-                          fontSize: 13.0,
-                          color: Colors.grey.shade700,
-                        ),
-                      ),
-                    ],
-                  ),
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
-                      minimumSize: const Size(0, 32),
-                    ),
-                    icon: const Icon(Icons.chevron_right, size: 16),
-                    label: const Text('Detail', style: TextStyle(fontSize: 12)),
-                    onPressed: onTap,
-                  ),
-                ],
+              const SizedBox(width: 8),
+              NeedPillBadge(
+                label: need.statusLabel,
+                tone: need.isFulfilled
+                    ? NeedBadgeTone.fulfilled
+                    : NeedBadgeTone.open,
               ),
             ],
           ),
-        ),
+          const SizedBox(height: 10),
+          Text(
+            need.title,
+            softWrap: true,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: NeedUiColors.ink,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text.rich(
+            TextSpan(
+              children: [
+                const WidgetSpan(
+                  alignment: PlaceholderAlignment.middle,
+                  child: Icon(
+                    Icons.location_on_outlined,
+                    size: 14,
+                    color: NeedUiColors.muted,
+                  ),
+                ),
+                TextSpan(
+                  text: ' ${need.city} · Oleh: ${need.author}',
+                ),
+              ],
+            ),
+            softWrap: true,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: NeedUiColors.muted,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Target: ${need.quantity} pcs',
+            softWrap: true,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+              color: NeedUiColors.ink,
+            ),
+          ),
+          const SizedBox(height: 10),
+          NeedPillButton(
+            label: 'Lihat Detail',
+            variant: NeedButtonVariant.dark,
+            onPressed: onTap,
+          ),
+        ],
       ),
     );
   }
@@ -435,11 +555,23 @@ class _Message extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 48, color: WrapUpColors.navy),
+            Icon(icon, size: 48, color: NeedUiColors.ink),
             const SizedBox(height: 12),
-            Text(text, textAlign: TextAlign.center, style: const TextStyle(height: 1.4)),
+            Text(
+              text,
+              textAlign: TextAlign.center,
+              style: const TextStyle(height: 1.4, color: NeedUiColors.muted),
+            ),
             const SizedBox(height: 12),
-            OutlinedButton(onPressed: onRetry, child: const Text('Coba lagi')),
+            OutlinedButton(
+              onPressed: onRetry,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: NeedUiColors.ink,
+                side: const BorderSide(color: NeedUiColors.ink),
+                shape: const StadiumBorder(),
+              ),
+              child: const Text('Coba lagi'),
+            ),
           ],
         ),
       ),
