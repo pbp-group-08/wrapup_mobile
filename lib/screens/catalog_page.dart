@@ -4,11 +4,12 @@ import 'package:provider/provider.dart';
 
 import '../config.dart';
 import '../models/product.dart';
-import '../theme.dart';
 import '../widgets/app_drawer.dart';
+import 'catalog_style.dart';
 import 'product_detail_page.dart';
 import 'product_form_page.dart';
 
+/// Halaman daftar katalog produk kemasan dari `/catalog/api/products/`.
 class CatalogPage extends StatefulWidget {
   const CatalogPage({super.key});
 
@@ -153,9 +154,11 @@ class _CatalogPageState extends State<CatalogPage> {
   List<Product> get _filteredProducts {
     return _products.where((product) {
       final matchesMaterial =
-          _selectedMaterial == 'Semua' || product.materialName == _selectedMaterial;
-      final q = _searchQuery.toLowerCase();
-      final matchesSearch = q.isEmpty ||
+          _selectedMaterial == 'Semua' ||
+          product.materialName == _selectedMaterial;
+      final q = _searchQuery.trim().toLowerCase();
+      final matchesSearch =
+          q.isEmpty ||
           product.name.toLowerCase().contains(q) ||
           product.supplierName.toLowerCase().contains(q) ||
           product.materialName.toLowerCase().contains(q);
@@ -163,15 +166,328 @@ class _CatalogPageState extends State<CatalogPage> {
     }).toList();
   }
 
-  IconData _iconForMaterial(String materialName) {
+  bool get _hasActiveFilters =>
+      _searchQuery.trim().isNotEmpty || _selectedMaterial != 'Semua';
+
+  void _resetFilters() {
+    _searchController.clear();
+    setState(() {
+      _searchQuery = '';
+      _selectedMaterial = 'Semua';
+    });
+  }
+
+  Future<void> _openCreateForm() async {
+    final created = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => const ProductFormPage()),
+    );
+    if (created == true && mounted) {
+      _fetchProducts();
+    }
+  }
+
+  Future<void> _openDetail(Product product, int? currentSupplierId) async {
+    final changed = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ProductDetailPage(
+          productId: product.id,
+          initialProduct: product,
+          currentSupplierId: currentSupplierId,
+        ),
+      ),
+    );
+    if (changed == true && mounted) {
+      _fetchProducts();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final request = context.watch<CookieRequest>();
+    final activeUsername = request.loggedIn
+        ? request.jsonData['username']?.toString()
+        : null;
+    final isSupplier = _checkIsSupplier(request);
+    final currentSupplierId = _getCurrentSupplierId(request);
+    final filtered = _filteredProducts;
+
+    return Theme(
+      data: catalogTheme(context),
+      child: Builder(
+        builder: (context) => Scaffold(
+          appBar: catalogAppBar(
+            context,
+            username: activeUsername,
+            onAfterLogin: () {
+              if (mounted) _fetchProducts();
+            },
+          ),
+          drawer: const AppDrawer(),
+          bottomNavigationBar: const CatalogNavBar(atList: true),
+          floatingActionButton: isSupplier
+              ? FloatingActionButton.extended(
+                  backgroundColor: CatalogColors.ink,
+                  foregroundColor: Colors.white,
+                  elevation: 6,
+                  shape: const StadiumBorder(),
+                  onPressed: _openCreateForm,
+                  icon: Image.asset(
+                    'assets/groupbuy/plus.png',
+                    width: 16,
+                    height: 16,
+                    color: Colors.white,
+                  ),
+                  label: const Text(
+                    'Tambah Produk',
+                    style: TextStyle(
+                      fontFamily: catalogFont,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                )
+              : null,
+          body: RefreshIndicator(
+            onRefresh: _fetchProducts,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.only(
+                top: 6,
+                bottom: isSupplier ? 92 : 24,
+              ),
+              children: [
+                const _CatalogHero(),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                  child: TextField(
+                    controller: _searchController,
+                    textInputAction: TextInputAction.search,
+                    onChanged: (value) => setState(() => _searchQuery = value),
+                    decoration: catalogFieldDecoration(
+                      hint: 'Cari produk, material, atau supplier',
+                      prefixIcon: Padding(
+                        padding: const EdgeInsets.only(left: 14, right: 9),
+                        child: Image.asset(
+                          'assets/groupbuy/search.png',
+                          width: 18,
+                          height: 18,
+                          color: CatalogColors.ink,
+                        ),
+                      ),
+                      suffixIcon: _searchQuery.isNotEmpty
+                          ? IconButton(
+                              tooltip: 'Hapus pencarian',
+                              icon: const Icon(Icons.clear, size: 18),
+                              onPressed: () {
+                                _searchController.clear();
+                                setState(() => _searchQuery = '');
+                              },
+                            )
+                          : null,
+                    ).copyWith(prefixIconConstraints: const BoxConstraints()),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final mat in _availableMaterials)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: CatalogChip(
+                              label: mat,
+                              selected: mat == _selectedMaterial,
+                              onTap: () =>
+                                  setState(() => _selectedMaterial = mat),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                  child: Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Katalog Kemasan',
+                          style: TextStyle(
+                            fontFamily: catalogFont,
+                            color: CatalogColors.blueHeading,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      if (!_isLoading && _errorMessage == null)
+                        Text(
+                          '${filtered.length} produk',
+                          style: const TextStyle(
+                            fontFamily: catalogFont,
+                            color: CatalogColors.muted,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                if (_isLoading)
+                  const Padding(
+                    padding: EdgeInsets.all(36),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (_errorMessage != null)
+                  _StatusBlock(
+                    icon: Icons.cloud_off,
+                    text: _errorMessage!,
+                    buttonLabel: 'Coba Lagi',
+                    onPressed: _fetchProducts,
+                  )
+                else if (filtered.isEmpty)
+                  _StatusBlock(
+                    icon: Icons.inventory_2_outlined,
+                    text: _products.isEmpty
+                        ? 'Belum ada produk di katalog.'
+                        : 'Tidak ada produk yang cocok dengan filter.',
+                    buttonLabel: _hasActiveFilters ? 'Reset Filter' : 'Muat Ulang',
+                    onPressed: _hasActiveFilters ? _resetFilters : _fetchProducts,
+                  )
+                else
+                  for (final product in filtered)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                      child: ProductCard(
+                        product: product,
+                        isOwner:
+                            currentSupplierId != null &&
+                            product.supplier == currentSupplierId,
+                        onTap: () => _openDetail(product, currentSupplierId),
+                      ),
+                    ),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: CatalogFooter(),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CatalogHero extends StatelessWidget {
+  const _CatalogHero();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(26),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFEEFBC2), Color(0xFFC8E7F4)],
+        ),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: CatalogColors.ink),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: const Text(
+                    'Katalog Produk',
+                    style: TextStyle(
+                      fontFamily: catalogFont,
+                      color: CatalogColors.ink,
+                      fontSize: 10,
+                      height: 1.4,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Kemasan hijau untuk bisnis masa depan',
+                  style: TextStyle(
+                    fontFamily: catalogFont,
+                    color: CatalogColors.ink,
+                    fontSize: 19,
+                    height: 1.2,
+                    letterSpacing: -0.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Container(
+            width: 64,
+            height: 64,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+            ),
+            child: Image.asset(
+              'assets/groupbuy/tab-katalog.png',
+              width: 32,
+              height: 32,
+              color: CatalogColors.ink,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Kartu produk responsif sesuai desain Figma (tanpa tinggi tetap agar teks aman di layar kecil).
+class ProductCard extends StatelessWidget {
+  final Product product;
+  final bool isOwner;
+  final VoidCallback? onTap;
+
+  const ProductCard({
+    super.key,
+    required this.product,
+    this.isOwner = false,
+    this.onTap,
+  });
+
+  static IconData iconForMaterial(String materialName) {
     final lower = materialName.toLowerCase();
-    if (lower.contains('bambu') || lower.contains('daun') || lower.contains('janur')) {
+    if (lower.contains('bambu') ||
+        lower.contains('daun') ||
+        lower.contains('janur')) {
       return Icons.eco_outlined;
     }
     if (lower.contains('kertas') || lower.contains('karton')) {
       return Icons.inventory_2_outlined;
     }
-    if (lower.contains('anyaman') || lower.contains('mendong') || lower.contains('pandan')) {
+    if (lower.contains('anyaman') ||
+        lower.contains('mendong') ||
+        lower.contains('pandan')) {
       return Icons.shopping_bag_outlined;
     }
     if (lower.contains('piring') || lower.contains('bagasse')) {
@@ -180,293 +496,232 @@ class _CatalogPageState extends State<CatalogPage> {
     return Icons.recycling;
   }
 
-  Future<void> _openCreateForm() async {
-    final created = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(builder: (_) => const ProductFormPage()),
+  @override
+  Widget build(BuildContext context) {
+    return CatalogGlowCard(
+      onTap: onTap,
+      radius: 26,
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              if (product.materialName.isNotEmpty)
+                Flexible(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: CatalogColors.lime,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      product.materialName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: catalogFont,
+                        color: CatalogColors.ink,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+              const SizedBox(width: 8),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: CatalogColors.ink, width: 1),
+                ),
+                child: Text(
+                  'MOQ ${product.minOrder}',
+                  style: const TextStyle(
+                    fontFamily: catalogFont,
+                    color: CatalogColors.ink,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            product.name,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontFamily: catalogFont,
+              color: CatalogColors.ink,
+              fontSize: 17,
+              height: 1.22,
+              letterSpacing: -0.35,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  product.supplierName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontFamily: catalogFont,
+                    color: CatalogColors.muted,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              if (isOwner) ...[
+                const SizedBox(width: 8),
+                const _PillBadge(
+                  label: 'Produk Anda',
+                  icon: Icons.verified_user,
+                  background: CatalogColors.navActiveBg,
+                  foreground: CatalogColors.ink,
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '${product.formattedPrice} / pcs',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontFamily: catalogFont,
+              color: CatalogColors.blue,
+              fontSize: 16,
+              letterSpacing: -0.3,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 40),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+              ),
+              onPressed: onTap,
+              child: const Text('Detail & Program Patungan'),
+            ),
+          ),
+        ],
+      ),
     );
-    if (created == true) {
-      _fetchProducts();
-    }
   }
+}
+
+class _PillBadge extends StatelessWidget {
+  final String label;
+  final IconData? icon;
+  final Color background;
+  final Color foreground;
+
+  const _PillBadge({
+    required this.label,
+    required this.background,
+    required this.foreground,
+    this.icon,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final request = context.watch<CookieRequest>();
-    final isSupplier = _checkIsSupplier(request);
-    final currentSupplierId = _getCurrentSupplierId(request);
-    final filtered = _filteredProducts;
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Katalog Produk'),
-        actions: [
-          IconButton(
-            tooltip: 'Muat ulang',
-            icon: const Icon(Icons.refresh),
-            onPressed: _fetchProducts,
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 12, color: foreground),
+            const SizedBox(width: 4),
+          ],
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: catalogFont,
+                color: foreground,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ),
         ],
-      ),
-      drawer: const AppDrawer(),
-      floatingActionButton: isSupplier
-          ? FloatingActionButton.extended(
-              backgroundColor: WrapUpColors.green,
-              foregroundColor: Colors.white,
-              onPressed: _openCreateForm,
-              icon: const Icon(Icons.add),
-              label: const Text(
-                'Tambah Produk',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-            )
-          : null,
-      body: RefreshIndicator(
-        onRefresh: _fetchProducts,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Katalog Kemasan Ramah Lingkungan',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: WrapUpColors.navy,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Jelajahi kemasan ramah lingkungan langsung dari pemasok terpercaya.',
-                style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: _searchController,
-                onChanged: (value) => setState(() => _searchQuery = value),
-                decoration: InputDecoration(
-                  hintText: 'Cari produk, material, atau supplier...',
-                  prefixIcon: const Icon(Icons.search),
-                  suffixIcon: _searchQuery.isNotEmpty
-                      ? IconButton(
-                          icon: const Icon(Icons.clear),
-                          onPressed: () {
-                            _searchController.clear();
-                            setState(() => _searchQuery = '');
-                          },
-                        )
-                      : null,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
-                ),
-              ),
-              const SizedBox(height: 10),
-              SizedBox(
-                height: 38,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: _availableMaterials.length,
-                  separatorBuilder: (context, index) => const SizedBox(width: 8),
-                  itemBuilder: (context, index) {
-                    final mat = _availableMaterials[index];
-                    final isSelected = mat == _selectedMaterial;
-                    return ChoiceChip(
-                      label: Text(mat),
-                      selected: isSelected,
-                      selectedColor: WrapUpColors.green,
-                      labelStyle: TextStyle(
-                        color: isSelected ? Colors.white : WrapUpColors.navy,
-                        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                        fontSize: 12,
-                      ),
-                      onSelected: (_) => setState(() => _selectedMaterial = mat),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: 12),
-              Expanded(
-                child: _buildBody(filtered, currentSupplierId),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
+}
 
-  Widget _buildBody(List<Product> filtered, int? currentSupplierId) {
-    if (_isLoading) {
-      return const Center(child: CircularProgressIndicator());
-    }
+class _StatusBlock extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  final String buttonLabel;
+  final VoidCallback onPressed;
 
-    if (_errorMessage != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.error_outline, size: 48, color: Colors.red.shade600),
-              const SizedBox(height: 12),
-              Text(
-                _errorMessage!,
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.red.shade700),
-              ),
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: WrapUpColors.green),
-                onPressed: _fetchProducts,
-                icon: const Icon(Icons.refresh),
-                label: const Text('Coba Lagi'),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
+  const _StatusBlock({
+    required this.icon,
+    required this.text,
+    required this.buttonLabel,
+    required this.onPressed,
+  });
 
-    if (filtered.isEmpty) {
-      return ListView(
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(28, 28, 28, 12),
+      child: Column(
         children: [
-          const SizedBox(height: 60),
-          Icon(Icons.inventory_2_outlined, size: 56, color: Colors.grey.shade400),
-          const SizedBox(height: 12),
-          Center(
-            child: Text(
-              _products.isEmpty
-                  ? 'Belum ada produk di katalog.'
-                  : 'Tidak ada produk yang cocok dengan pencarian.',
-              style: TextStyle(color: Colors.grey.shade600, fontSize: 15),
-            ),
-          ),
-        ],
-      );
-    }
-
-    return GridView.builder(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.only(bottom: 80),
-      itemCount: filtered.length,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        crossAxisSpacing: 12,
-        mainAxisSpacing: 12,
-        childAspectRatio: 0.72,
-      ),
-      itemBuilder: (context, index) {
-        final product = filtered[index];
-        final isOwner =
-            currentSupplierId != null && product.supplier == currentSupplierId;
-
-        return Card(
-          elevation: 2,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () async {
-              final changed = await Navigator.push<bool>(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => ProductDetailPage(
-                    productId: product.id,
-                    initialProduct: product,
-                    currentSupplierId: currentSupplierId,
-                  ),
-                ),
-              );
-              if (changed == true) {
-                _fetchProducts();
-              }
-            },
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: WrapUpColors.green.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          'MOQ ${product.minOrder}',
-                          style: const TextStyle(
-                            color: WrapUpColors.green,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 11,
-                          ),
-                        ),
-                      ),
-                      if (isOwner)
-                        const Icon(Icons.verified_user, size: 16, color: WrapUpColors.navy),
-                    ],
-                  ),
-                  Expanded(
-                    child: Center(
-                      child: Icon(
-                        _iconForMaterial(product.materialName),
-                        size: 48,
-                        color: WrapUpColors.green,
-                      ),
-                    ),
-                  ),
-                  Text(
-                    product.name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                      color: WrapUpColors.navy,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    product.materialName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: Colors.grey.shade700,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    product.supplierName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: Colors.grey.shade500,
-                      fontSize: 11,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    '${product.formattedPrice} / pcs',
-                    style: const TextStyle(
-                      color: WrapUpColors.green,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 13,
-                    ),
-                  ),
-                ],
+          Container(
+            width: 84,
+            height: 84,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFFEEFBC2), Color(0xFFC8E7F4)],
               ),
             ),
+            child: Icon(icon, size: 36, color: CatalogColors.ink),
           ),
-        );
-      },
+          const SizedBox(height: 14),
+          Text(
+            text,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontFamily: catalogFont,
+              color: CatalogColors.muted,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 14),
+          FilledButton(onPressed: onPressed, child: Text(buttonLabel)),
+        ],
+      ),
     );
   }
 }

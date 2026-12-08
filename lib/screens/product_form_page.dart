@@ -6,7 +6,8 @@ import 'package:provider/provider.dart';
 
 import '../config.dart';
 import '../models/product.dart';
-import '../theme.dart';
+import '../widgets/app_drawer.dart';
+import 'catalog_style.dart';
 
 /// Halaman form untuk menambah produk baru atau mengubah produk milik supplier.
 class ProductFormPage extends StatefulWidget {
@@ -76,17 +77,6 @@ class _ProductFormPageState extends State<ProductFormPage> {
     super.dispose();
   }
 
-  void _showSnackBar(String message, {required bool isError}) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: isError ? Colors.red.shade700 : WrapUpColors.green,
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
-  }
-
   String _extractErrorMessage(dynamic response) {
     if (response is Map) {
       if (response['error'] != null) {
@@ -141,7 +131,8 @@ class _ProductFormPageState extends State<ProductFormPage> {
 
       if (response is Map &&
           (response['id'] != null || response['name'] != null)) {
-        _showSnackBar(
+        showCatalogSnackBar(
+          context,
           widget.isEdit
               ? 'Produk berhasil diperbarui!'
               : 'Produk berhasil ditambahkan ke katalog!',
@@ -149,10 +140,19 @@ class _ProductFormPageState extends State<ProductFormPage> {
         );
         Navigator.pop(context, true);
       } else {
-        _showSnackBar(_extractErrorMessage(response), isError: true);
+        showCatalogSnackBar(
+          context,
+          _extractErrorMessage(response),
+          isError: true,
+        );
       }
     } catch (e) {
-      _showSnackBar('Gagal menyimpan produk: $e', isError: true);
+      if (!mounted) return;
+      showCatalogSnackBar(
+        context,
+        'Gagal menyimpan produk: $e',
+        isError: true,
+      );
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -160,170 +160,163 @@ class _ProductFormPageState extends State<ProductFormPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.isEdit ? 'Ubah Produk' : 'Tambah Produk Baru'),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Card(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    widget.isEdit
-                        ? 'Perbarui Informasi Produk'
-                        : 'Tambahkan Produk Kemasan',
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: WrapUpColors.navy,
-                    ),
+    final request = context.watch<CookieRequest>();
+    final activeUsername = request.loggedIn
+        ? request.jsonData['username']?.toString()
+        : null;
+
+    return Theme(
+      data: catalogTheme(context),
+      child: Builder(
+        builder: (context) => Scaffold(
+          appBar: catalogAppBar(context, username: activeUsername),
+          drawer: const AppDrawer(),
+          bottomNavigationBar: const CatalogNavBar(),
+          body: Form(
+            key: _formKey,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+              children: [
+                const CatalogBackRow(label: 'Katalog'),
+                Text(
+                  widget.isEdit ? 'Ubah Produk' : 'Tambah Produk',
+                  style: const TextStyle(
+                    fontFamily: catalogFont,
+                    color: CatalogColors.ink,
+                    fontSize: 22,
+                    letterSpacing: -0.6,
+                    fontWeight: FontWeight.w800,
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Produk akan langsung tampil di katalog dan dapat dipilih untuk kampanye patungan UMKM.',
-                    style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
-                  ),
-                  const Divider(height: 24),
-                  TextFormField(
-                    controller: _nameController,
-                    decoration: const InputDecoration(
-                      labelText: 'Nama Produk *',
-                      hintText: 'Contoh: Besek Bambu Premium',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.inventory_2_outlined),
-                    ),
-                    validator: (val) {
-                      if (val == null || val.trim().isEmpty) {
-                        return 'Nama produk wajib diisi';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  DropdownButtonFormField<MaterialOption>(
-                    initialValue: _selectedMaterial,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Material Kemasan *',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.eco_outlined),
-                    ),
-                    items: _materialOptions
-                        .map(
-                          (mat) => DropdownMenuItem<MaterialOption>(
-                            value: mat,
-                            child: Text(
-                              mat.name,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (val) {
-                      if (val != null) {
-                        setState(() => _selectedMaterial = val);
-                      }
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
+                ),
+                const SizedBox(height: 14),
+                CatalogGlowCard(
+                  radius: 26,
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(
-                        child: TextFormField(
-                          controller: _priceController,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'Harga (Rp) *',
-                            hintText: 'Contoh: 1200',
-                            border: OutlineInputBorder(),
-                            prefixIcon: Icon(Icons.payments_outlined),
-                          ),
-                          validator: (val) {
-                            if (val == null || val.trim().isEmpty) {
-                              return 'Harga wajib diisi';
-                            }
-                            final p = double.tryParse(val.trim());
-                            if (p == null || p <= 0) {
-                              return 'Harga harus > 0';
-                            }
-                            return null;
-                          },
+                      const CatalogFieldLabel('Nama Produk *'),
+                      TextFormField(
+                        controller: _nameController,
+                        decoration: catalogFieldDecoration(
+                          hint: 'Contoh: Besek Bambu Premium',
                         ),
+                        validator: (val) {
+                          if (val == null || val.trim().isEmpty) {
+                            return 'Nama produk wajib diisi';
+                          }
+                          return null;
+                        },
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: TextFormField(
-                          controller: _minOrderController,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'Min. Order (MOQ) *',
-                            hintText: 'Contoh: 100',
-                            border: OutlineInputBorder(),
-                            prefixIcon: Icon(Icons.numbers),
-                          ),
-                          validator: (val) {
-                            if (val == null || val.trim().isEmpty) {
-                              return 'MOQ wajib diisi';
-                            }
-                            final m = int.tryParse(val.trim());
-                            if (m == null || m < 1) {
-                              return 'Minimal 1 pcs';
-                            }
-                            return null;
-                          },
+                      const SizedBox(height: 14),
+                      const CatalogFieldLabel('Material Kemasan *'),
+                      DropdownButtonFormField<MaterialOption>(
+                        initialValue: _selectedMaterial,
+                        isExpanded: true,
+                        icon: const Icon(Icons.unfold_more, size: 20),
+                        decoration: catalogFieldDecoration(
+                          hint: 'Pilih material',
                         ),
+                        items: _materialOptions
+                            .map(
+                              (mat) => DropdownMenuItem<MaterialOption>(
+                                value: mat,
+                                child: Text(
+                                  mat.name,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (val) {
+                          if (val != null) {
+                            setState(() => _selectedMaterial = val);
+                          }
+                        },
+                      ),
+                      const SizedBox(height: 14),
+                      const CatalogFieldLabel('Harga (Rp) *'),
+                      TextFormField(
+                        controller: _priceController,
+                        keyboardType: TextInputType.number,
+                        decoration: catalogFieldDecoration(
+                          hint: 'Contoh: 1200',
+                        ),
+                        validator: (val) {
+                          if (val == null || val.trim().isEmpty) {
+                            return 'Harga wajib diisi';
+                          }
+                          final p = double.tryParse(val.trim());
+                          if (p == null || p <= 0) {
+                            return 'Harga harus > 0';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 14),
+                      const CatalogFieldLabel('Min. Order (MOQ) *'),
+                      TextFormField(
+                        controller: _minOrderController,
+                        keyboardType: TextInputType.number,
+                        decoration: catalogFieldDecoration(
+                          hint: 'Contoh: 100',
+                        ),
+                        validator: (val) {
+                          if (val == null || val.trim().isEmpty) {
+                            return 'MOQ wajib diisi';
+                          }
+                          final m = int.tryParse(val.trim());
+                          if (m == null || m < 1) {
+                            return 'Minimal 1 pcs';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 14),
+                      const CatalogFieldLabel('Deskripsi Produk *'),
+                      TextFormField(
+                        controller: _descriptionController,
+                        maxLines: 4,
+                        decoration: catalogFieldDecoration(
+                          hint: 'Jelaskan ukuran dan kegunaan...',
+                          multiline: true,
+                        ),
+                        validator: (val) {
+                          if (val == null || val.trim().isEmpty) {
+                            return 'Deskripsi wajib diisi';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 20),
+                      FilledButton(
+                        onPressed: _isLoading ? null : _handleSubmit,
+                        child: _isLoading
+                            ? const SizedBox(
+                                height: 18,
+                                width: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Text('Simpan Produk'),
+                      ),
+                      const SizedBox(height: 10),
+                      OutlinedButton(
+                        onPressed: _isLoading
+                            ? null
+                            : () => Navigator.pop(context, false),
+                        child: const Text('Batal'),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: _descriptionController,
-                    maxLines: 4,
-                    decoration: const InputDecoration(
-                      labelText: 'Deskripsi Produk *',
-                      hintText: 'Jelaskan ukuran, ketahanan, dan kegunaan kemasan...',
-                      border: OutlineInputBorder(),
-                      alignLabelWithHint: true,
-                    ),
-                    validator: (val) {
-                      if (val == null || val.trim().isEmpty) {
-                        return 'Deskripsi wajib diisi';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 24),
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: WrapUpColors.green,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                    ),
-                    onPressed: _isLoading ? null : _handleSubmit,
-                    child: _isLoading
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : Text(
-                            widget.isEdit ? 'Simpan Perubahan' : 'Tambah Produk',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                            ),
-                          ),
-                  ),
-                ],
-              ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.only(top: 18),
+                  child: CatalogFooter(),
+                ),
+              ],
             ),
           ),
         ),

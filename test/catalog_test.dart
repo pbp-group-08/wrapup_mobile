@@ -196,12 +196,55 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Besek Bambu Premium'), findsOneWidget);
-      expect(find.text('Sedotan Bambu Eco'), findsOneWidget);
       expect(find.text('Tambah Produk'), findsOneWidget);
-      expect(find.byIcon(Icons.verified_user), findsOneWidget);
+      expect(find.text('Produk Anda'), findsOneWidget);
+      expect(find.byIcon(Icons.verified_user), findsWidgets);
 
-      final grid = tester.widget<GridView>(find.byType(GridView));
-      expect((grid.padding as EdgeInsets).bottom, greaterThanOrEqualTo(80));
+      await tester.drag(find.byType(ListView), const Offset(0, -420));
+      await tester.pumpAndSettle();
+      expect(find.text('Sedotan Bambu Eco'), findsOneWidget);
+
+      final list = tester.widget<ListView>(find.byType(ListView));
+      expect((list.padding as EdgeInsets).bottom, greaterThanOrEqualTo(80));
+    });
+
+    testWidgets('CatalogPage aman tanpa overflow di layar kecil (360x640) dengan teks panjang', (tester) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final longProduct = {
+        'id': 9,
+        'supplier': 10,
+        'supplier_name': 'CV Kemasan Ramah Lingkungan Nusantara Sejahtera',
+        'name': 'Piring Bagasse Ampas Tebu Premium Tahan Panas Ukuran Besar',
+        'material_id': 9,
+        'material_name': 'Piring Bagasse (Ampas Tebu)',
+        'price': 12500,
+        'min_order': 1000,
+        'description': 'Kemasan biodegradable food grade yang aman untuk makanan panas maupun dingin.',
+      };
+
+      final req = FakeCatalogRequest(
+        {
+          '/catalog/api/products/': (_) => {'results': [longProduct]},
+          '/suppliers/api/profile/': (_) => {'id': 10},
+        },
+        isLoggedIn: true,
+        userData: {'id': 5, 'username': 'ecopack_panjang', 'role': 'SUPPLIER'},
+      );
+
+      await tester.pumpWidget(_wrapCatalog(req, const CatalogPage()));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining('Piring Bagasse Ampas Tebu'), findsOneWidget);
+      expect(find.text('Rp12.500 / pcs'), findsOneWidget);
+      expect(find.text('MOQ 1000'), findsOneWidget);
+      expect(find.text('Detail & Program Patungan'), findsOneWidget);
     });
 
     testWidgets('CatalogPage menyembunyikan tombol Tambah Produk untuk UMKM', (tester) async {
@@ -236,9 +279,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Ubah Produk'), findsOneWidget);
-      expect(find.text('Hapus Produk'), findsOneWidget);
+      expect(find.text('Hapus'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Hapus Produk'));
+      await tester.drag(find.byType(ListView), const Offset(0, -300));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Hapus'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Hapus'));
       await tester.pumpAndSettle();
@@ -262,7 +307,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Ubah Produk'), findsNothing);
-      expect(find.text('Hapus Produk'), findsNothing);
+      expect(find.text('Hapus'), findsNothing);
+      expect(find.text('Lihat Program Patungan'), findsOneWidget);
     });
 
     testWidgets('ProductFormPage mengirim payload create ke endpoint DRF', (tester) async {
@@ -279,8 +325,9 @@ void main() {
       await tester.enterText(find.byType(TextFormField).at(1), '1500');
       await tester.enterText(find.byType(TextFormField).at(2), '100');
       await tester.enterText(find.byType(TextFormField).at(3), 'Kotak kraft ramah lingkungan');
-      await tester.ensureVisible(find.widgetWithText(FilledButton, 'Tambah Produk'));
-      await tester.tap(find.widgetWithText(FilledButton, 'Tambah Produk'));
+      await tester.drag(find.byType(ListView), const Offset(0, -650));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Simpan Produk'));
       await tester.pumpAndSettle();
 
       expect(createReq.postedPaths, ['/catalog/api/products/create/']);
@@ -303,8 +350,11 @@ void main() {
         ),
       );
       await tester.enterText(find.byType(TextFormField).at(0), 'Besek Bambu Baru');
-      await tester.ensureVisible(find.widgetWithText(FilledButton, 'Simpan Perubahan'));
-      await tester.tap(find.widgetWithText(FilledButton, 'Simpan Perubahan'));
+      await tester.drag(find.byType(ListView), const Offset(0, -300));
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView), const Offset(0, -300));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Simpan Produk'));
       await tester.pumpAndSettle();
 
       expect(editReq.postedPaths, ['/catalog/api/products/1/update/']);
