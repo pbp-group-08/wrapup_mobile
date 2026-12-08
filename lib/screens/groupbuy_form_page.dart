@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../models/campaign.dart';
 import '../services/groupbuy_api.dart';
+import '../widgets/wrapup_sheets.dart';
 import 'groupbuy_widgets.dart';
 
 /// Form buat kampanye. Target kampanye selalu MOQ produk; komitmen pembuat harus di bawahnya.
@@ -22,7 +23,11 @@ class _GroupbuyFormPageState extends State<GroupbuyFormPage> {
 
   late Future<List<ProductOption>> _products;
   ProductOption? _product;
-  DateTime _deadline = DateTime.now().add(const Duration(days: 7));
+  // Bawaan seminggu lagi, jam 23.59.
+  DateTime _deadline = () {
+    final d = DateTime.now().add(const Duration(days: 7));
+    return DateTime(d.year, d.month, d.day, 23, 59);
+  }();
   bool _saving = false;
   String? _username;
 
@@ -87,7 +92,7 @@ class _GroupbuyFormPageState extends State<GroupbuyFormPage> {
           future: _products,
           builder: (context, snapshot) {
             if (snapshot.connectionState != ConnectionState.done) {
-              return const Center(child: CircularProgressIndicator());
+              return const SingleChildScrollView(child: SkeletonCards(count: 1));
             }
             if (snapshot.hasError) {
               return MessageView(
@@ -144,23 +149,40 @@ class _GroupbuyFormPageState extends State<GroupbuyFormPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 label('Produk'),
-                DropdownButtonFormField<ProductOption>(
-                  initialValue: product,
-                  isExpanded: true,
-                  icon: const Icon(Icons.unfold_more),
-                  hint: const Text('----'),
-                  items: [
-                    for (final p in products)
-                      DropdownMenuItem(
-                        value: p,
-                        child: Text(
-                          '${p.name} · ${p.supplierName}',
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                FormField<ProductOption>(
+                  validator: (_) => _product == null ? 'Pilih produk.' : null,
+                  builder: (field) => InkWell(
+                    key: const ValueKey('product-field'),
+                    borderRadius: BorderRadius.circular(999),
+                    onTap: () async {
+                      FocusScope.of(context).unfocus();
+                      final picked = await showPickerSheet<ProductOption>(
+                        context,
+                        title: 'Pilih produk',
+                        options: products,
+                        selected: _product,
+                        labelOf: (p) => p.name,
+                        subtitleOf: (p) =>
+                            '${p.supplierName} · ${formatRupiah(p.price)} / pcs · MOQ ${p.minOrder}',
+                      );
+                      if (picked == null || !mounted) return;
+                      setState(() => _product = picked);
+                      field.didChange(picked);
+                    },
+                    child: InputDecorator(
+                      decoration: InputDecoration(
+                        errorText: field.errorText,
+                        suffixIcon: const Icon(Icons.unfold_more),
                       ),
-                  ],
-                  onChanged: (p) => setState(() => _product = p),
-                  validator: (p) => p == null ? 'Pilih produk.' : null,
+                      child: Text(
+                        product == null
+                            ? '----'
+                            : '${product.name} · ${product.supplierName}',
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodyLarge,
+                      ),
+                    ),
+                  ),
                 ),
                 if (product != null)
                   Padding(
@@ -211,7 +233,9 @@ class _GroupbuyFormPageState extends State<GroupbuyFormPage> {
                 FilledButton(
                   style: FilledButton.styleFrom(elevation: 3),
                   onPressed: _saving ? null : _submit,
-                  child: Text(_saving ? 'Menyimpan...' : 'Buat Kampanye'),
+                  child: _saving
+                      ? const LoadingDots()
+                      : const Text('Buat Kampanye'),
                 ),
               ],
             ),

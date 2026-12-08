@@ -148,7 +148,7 @@ void main() {
 
     await tester.tap(find.text('Batalkan komitmen saya (100 pcs)'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Ya'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Batalkan komitmen'));
     await tester.pumpAndSettle();
 
     expect(request.posted, ['/groupbuy/api/commitments/22/cancel/']);

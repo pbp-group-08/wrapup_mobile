@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../models/campaign.dart';
 import '../services/groupbuy_api.dart';
+import '../widgets/wrapup_sheets.dart';
 import '../widgets/app_drawer.dart';
 import 'groupbuy_filter_sheet.dart';
 import 'groupbuy_detail_page.dart';
@@ -165,10 +166,7 @@ class _GroupbuyPageState extends State<GroupbuyPage> {
                         ),
                       ),
                     if (loading)
-                      const Padding(
-                        padding: EdgeInsets.all(32),
-                        child: Center(child: CircularProgressIndicator()),
-                      )
+                      const SkeletonCards()
                     else if (snapshot.hasError)
                       MessageView(
                         icon: Icons.cloud_off,

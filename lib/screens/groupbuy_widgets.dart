@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/campaign.dart';
+import '../widgets/wrapup_sheets.dart';
 import 'groupbuy_style.dart';
 
 export 'groupbuy_style.dart';
@@ -21,65 +22,10 @@ String formatDateTime(DateTime d) {
   return '${two(d.day)}/${two(d.month)}/${d.year} ${two(d.hour)}.${two(d.minute)}';
 }
 
-/// Pilih tanggal lalu jam. Batas sama dengan web: di masa depan, paling lama 90 hari.
-Future<DateTime?> pickDeadline(BuildContext context, DateTime initial) async {
-  final now = DateTime.now();
-  final last = now.add(const Duration(days: 90));
-  final start = initial.isBefore(now)
-      ? now
-      : (initial.isAfter(last) ? last : initial);
-  final date = await showDatePicker(
-    context: context,
-    initialDate: start,
-    firstDate: now,
-    lastDate: last,
-    helpText: 'Pilih batas waktu',
-  );
-  if (date == null || !context.mounted) return null;
-  final time = await showTimePicker(
-    context: context,
-    initialTime: TimeOfDay.fromDateTime(start),
-    helpText: 'Pilih jam',
-  );
-  if (time == null) return null;
-  return DateTime(date.year, date.month, date.day, time.hour, time.minute);
-}
+/// Batas sama dengan web: di masa depan, paling lama 90 hari.
+Future<DateTime?> pickDeadline(BuildContext context, DateTime initial) =>
+    showDeadlineSheet(context, initial: initial);
 
-Future<bool> confirm(BuildContext context, String title, String message) async {
-  final theme = groupbuyTheme(context);
-  final result = await showDialog<bool>(
-    context: context,
-    // Dialog dibuka di luar tema halaman, jadi tema modul dipasang lagi di sini.
-    builder: (ctx) => Theme(
-      data: theme.copyWith(
-        colorScheme: theme.colorScheme.copyWith(primary: GroupbuyColors.ink),
-      ),
-      child: AlertDialog(
-        backgroundColor: Colors.white,
-        title: Text(
-          title,
-          style: const TextStyle(
-            fontFamily: groupbuyFont,
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Tidak'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Ya'),
-          ),
-        ],
-      ),
-    ),
-  );
-  return result ?? false;
-}
 
 /// Tombol naik/turun di ujung field jumlah, seperti di Figma.
 class QtyStepper extends StatelessWidget {
