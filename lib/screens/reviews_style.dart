@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/menu_nav_item.dart';
 import 'catalog_page.dart';
 import 'groupbuy_page.dart';
 import 'login_page.dart';
@@ -133,7 +134,7 @@ class ReviewsGlowCard extends StatelessWidget {
   }
 }
 
-/// AppBar Figma: logo WRAP UP! (ketuk untuk buka drawer) + tombol Login / profil user di kanan
+/// AppBar Figma: logo WRAP UP! + tombol Login / profil user di kanan
 PreferredSizeWidget reviewsAppBar(
   BuildContext context, {
   required String? username,
@@ -143,54 +144,44 @@ PreferredSizeWidget reviewsAppBar(
     automaticallyImplyLeading: false,
     toolbarHeight: 54,
     titleSpacing: 20,
-    title: Builder(
-      builder: (ctx) => InkWell(
-        key: const ValueKey('reviews_brand'),
-        borderRadius: BorderRadius.circular(8),
-        onTap: () {
-          final scaffold = Scaffold.maybeOf(ctx);
-          if (scaffold?.hasDrawer ?? false) scaffold!.openDrawer();
-        },
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Image.asset('assets/branding/logo-mark.png', height: 29),
-            const SizedBox(width: 8),
-            const Flexible(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'WRAP UP!',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: reviewsFont,
-                      color: ReviewColors.ink,
-                      fontSize: 17,
-                      height: 18 / 17,
-                      letterSpacing: -0.65,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  Text(
-                    'Eco Packaging Hub',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: reviewsFont,
-                      fontSize: 9,
-                      height: 13 / 9,
-                      fontWeight: FontWeight.w700,
-                      color: ReviewColors.muted,
-                    ),
-                  ),
-                ],
+    title: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Image.asset('assets/branding/logo-mark.png', height: 29),
+        const SizedBox(width: 8),
+        const Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'WRAP UP!',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: reviewsFont,
+                  color: ReviewColors.ink,
+                  fontSize: 17,
+                  height: 18 / 17,
+                  letterSpacing: -0.65,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
-            ),
-          ],
+              Text(
+                'Eco Packaging Hub',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: reviewsFont,
+                  fontSize: 9,
+                  height: 13 / 9,
+                  fontWeight: FontWeight.w700,
+                  color: ReviewColors.muted,
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
+      ],
     ),
     actions: [
       if (username == null)
@@ -337,16 +328,17 @@ class ReviewsNavBar extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 3),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: reviewsFont,
-                  color: color,
-                  fontSize: 10,
-                  height: 1.5,
-                  fontWeight: active ? FontWeight.w800 : FontWeight.w700,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontFamily: reviewsFont,
+                    color: color,
+                    fontSize: 10,
+                    height: 1.5,
+                    fontWeight: active ? FontWeight.w800 : FontWeight.w700,
+                  ),
                 ),
               ),
             ],
@@ -360,12 +352,13 @@ class ReviewsNavBar extends StatelessWidget {
       shape: const Border(top: BorderSide(color: Color(0xFFECEFEC))),
       child: SafeArea(
         top: false,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 64),
+        child: SizedBox(
+          height: 64,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
+            padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
             child: Row(
               children: [
+                const MenuNavItem(),
                 item('Katalog', 'tab-katalog', () => const CatalogPage()),
                 item('Patungan', 'tab-patungan', () => const GroupbuyPage()),
                 item('Supplier', 'tab-supplier', () => const SuppliersPage()),
