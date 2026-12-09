@@ -26,6 +26,7 @@
 - [Desain Figma](#desain-figma)
 - [Tautan APK](#tautan-apk)
 - [Video Promosi](#video-promosi)
+- [AI Disclosure](#ai-disclosure)
 
 ---
 
@@ -225,7 +226,7 @@ Data aplikasi tidak disimpan di aplikasi mobile. Seluruh data berada di database
 
 ## Tautan APK
 
-- **GitHub Release (versi tes):** https://github.com/pbp-group-08/wrapup_mobile/releases/tag/v0.1.0-test
+- **GitHub Release (rilis terbaru):** https://github.com/pbp-group-08/wrapup_mobile/releases/latest
 - **Bitrise (halaman instal):** https://app.bitrise.io/app/907d7a86-3ad2-4945-9597-200239873083/installable-artifacts/24303910ab2ed68a/public-install-page/e3a628c4884ad20b81b949d1fb7d21cf
 
 ---
@@ -235,6 +236,36 @@ Data aplikasi tidak disimpan di aplikasi mobile. Seluruh data berada di database
 [![Tonton video promosi WrapUp](https://img.youtube.com/vi/y0Y2cl5jrfE/maxresdefault.jpg)](https://youtu.be/y0Y2cl5jrfE)
 
 [WrapUp! PBP C08 (YouTube)](https://youtu.be/y0Y2cl5jrfE)
+
+---
+
+## AI Disclosure
+
+Tim WrapUp menggunakan asisten AI berbasis large language model selama pengembangan aplikasi mobile dan materi pendukungnya sebagai alat bantu, bukan pengganti proses berpikir dan pengambilan keputusan tim.
+
+### Tools
+| Tool | Penggunaan |
+|---|---|
+| **Claude Code** | Asisten coding: review kode terhadap kriteria penilaian TK PAS, bantuan implementasi widget dan unit/widget test, pengecekan tampilan di simulator dan desktop, serta produksi video promosi bersama **HyperFrames**. |
+| **HyperFrames (via Claude Code)** | Pembuatan dan rendering video promosi aplikasi mobile dan situs web WrapUp berbasis komposisi HTML-ke-video. |
+| **Gemini (Antigravity)** | Asisten coding di editor untuk bantuan implementasi, debugging, penyiapan pipeline rilis APK, dan verifikasi test. |
+| **Codex** | Asisten coding untuk bantuan implementasi dan review kode. |
+| **Integrasi AI–Figma** | Asisten AI terhubung ke file Figma tim untuk membaca frame desain mobile dan membandingkannya dengan halaman Flutter yang sudah dibuat. |
+
+### Strategi penggunaan
+- **Rencana sebelum eksekusi.** Setiap perubahan diawali analisis dan rencana kerja (file yang diubah, alasan, risiko). Rencana direview dan disesuaikan oleh anggota tim sebelum dijalankan; item yang tidak relevan atau terlalu berisiko dibuang.
+- **Perubahan kecil per pull request.** Setiap pekerjaan dilakukan di branch terpisah, diuji dengan `flutter analyze` dan seluruh `flutter test`, dan baru di-merge setelah lulus pemeriksaan.
+- **Kepemilikan modul tetap dijaga.** Setiap anggota bertanggung jawab atas modulnya sendiri. Temuan untuk modul anggota lain disampaikan sebagai catatan ke pemiliknya, bukan langsung diubah.
+- **Desain sebagai acuan.** Hasil implementasi dicocokkan langsung dengan frame desain mobile di Figma, sehingga perbedaan tampilan antar modul maupun komponen bawaan Flutter bisa ditemukan dan diseragamkan.
+- **Verifikasi berlapis.** Hasil dicek lewat unit/widget test (termasuk uji layar sempit 320px dan teks diperbesar), pengujian manual terhadap backend lokal dan PWS, serta pengujian APK release.
+
+### Tujuan
+Mempercepat pekerjaan yang repetitif (penulisan widget test, penyeragaman tema dan komponen bersama, pengecekan overflow di berbagai ukuran layar), membantu mengecek ulang kode terhadap kriteria penilaian, serta mempercepat produksi motion graphics video promosi. Keputusan desain, alur pengguna, aturan bisnis, dan prioritas pengerjaan tetap ditentukan tim.
+
+### Keterbatasan AI dan penanganannya
+- **Tidak selalu menangkap rasa interaksi yang tepat.** Beberapa usulan UI awal masih terasa kaku atau terlalu disederhanakan (misalnya pemilih batas waktu yang awalnya dibatasi 4 pilihan jam dan tombol menu yang tersembunyi di logo). Tim meninjau langsung di aplikasi lalu memperbaikinya menjadi kalender + roda jam bebas, transisi halaman instan, dan tab `Menu` yang jelas di navbar.
+- **Tidak memahami konteks paralel secara utuh.** Saran AI kadang belum memperhitungkan perubahan di modul anggota lain. Ini ditangani dengan memusatkan komponen bersama (`theme.dart`, `wrapup_sheets.dart`, `menu_nav_item.dart`) dan memastikan seluruh test lulus sebelum merge.
+- **Hasil tidak langsung dipercaya.** Semua kode dan aset yang dihasilkan dibaca, diuji, dan dipahami oleh pemilik modulnya sebelum di-merge, sehingga setiap bagian bisa dijelaskan dan dimodifikasi saat presentasi dan demo.
 
 ---
 
