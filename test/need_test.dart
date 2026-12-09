@@ -210,6 +210,27 @@ void main() {
       },
     );
 
+    testWidgets(
+      'NeedsPage menyembunyikan FAB Posting Kebutuhan untuk akun Supplier',
+      (tester) async {
+        final request = CookieRequest()
+          ..loggedIn = true
+          ..jsonData = {'username': 'supplier_eco', 'role': 'SUPPLIER'};
+
+        await tester.pumpWidget(
+          Provider<CookieRequest>.value(
+            value: request,
+            child: const MaterialApp(
+              home: NeedsPage(),
+            ),
+          ),
+        );
+
+        expect(find.text('Posting Kebutuhan'), findsNothing);
+        expect(find.byType(FloatingActionButton), findsNothing);
+      },
+    );
+
     testWidgets('NeedDetailPage menampilkan detail informasi kebutuhan',
         (tester) async {
       final need = Need.fromJson(sampleNeedJson);

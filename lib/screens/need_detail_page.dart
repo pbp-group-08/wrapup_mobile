@@ -30,6 +30,7 @@ class NeedDetailPage extends StatefulWidget {
 class _NeedDetailPageState extends State<NeedDetailPage> {
   late Future<Need> _needFuture;
   bool _isActionLoading = false;
+  bool _hasChanges = false;
 
   @override
   void initState() {
@@ -47,10 +48,16 @@ class _NeedDetailPageState extends State<NeedDetailPage> {
     return Need.fromJson(Map<String, dynamic>.from(response as Map));
   }
 
-  void _refresh() {
+  Future<void> _refresh() async {
+    final next = _fetchNeedDetail();
     setState(() {
-      _needFuture = _fetchNeedDetail();
+      _needFuture = next;
     });
+    try {
+      await next;
+    } catch (_) {
+      // Error ditangani oleh FutureBuilder.
+    }
   }
 
   String _extractErrorMessage(dynamic response) {
@@ -100,12 +107,13 @@ class _NeedDetailPageState extends State<NeedDetailPage> {
 
       if (!mounted) return;
       if (response is Map && response['status'] == 'FULFILLED') {
+        _hasChanges = true;
         showNeedSnackBar(
           context,
           'Kebutuhan ditandai terpenuhi.',
           isError: false,
         );
-        _refresh();
+        await _refresh();
       } else {
         showNeedSnackBar(
           context,
@@ -183,7 +191,8 @@ class _NeedDetailPageState extends State<NeedDetailPage> {
       ),
     );
     if (updated == true) {
-      _refresh();
+      _hasChanges = true;
+      await _refresh();
     }
   }
 
@@ -197,65 +206,75 @@ class _NeedDetailPageState extends State<NeedDetailPage> {
     return Theme(
       data: needTheme(context),
       child: Builder(
-        builder: (context) => Scaffold(
-          appBar: needAppBar(
-            context,
-            username: username,
-            onAfterLogin: _refresh,
-          ),
-          drawer: const AppDrawer(),
-          bottomNavigationBar: const NeedNavBar(),
-          body: FutureBuilder<Need>(
-            future: _needFuture,
-            initialData: widget.initialNeed,
-            builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting &&
-                  !snapshot.hasData) {
-                return const Padding(
-                  padding: EdgeInsets.only(top: 24),
-                  child: SkeletonCards(),
-                );
-              }
-              if (snapshot.hasError && !snapshot.hasData) {
-                return Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24.0),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.error_outline,
-                          size: 48,
-                          color: Colors.red,
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          'Gagal memuat detail kebutuhan:\n${snapshot.error}',
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 12),
-                        OutlinedButton(
-                          onPressed: _refresh,
-                          child: const Text('Coba Lagi'),
-                        ),
-                      ],
+        builder: (context) => PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) {
+              Navigator.pop(context, _hasChanges);
+            }
+          },
+          child: Scaffold(
+            appBar: needAppBar(
+              context,
+              username: username,
+              onAfterLogin: _refresh,
+            ),
+            drawer: const AppDrawer(),
+            bottomNavigationBar: const NeedNavBar(),
+            body: FutureBuilder<Need>(
+              future: _needFuture,
+              initialData: widget.initialNeed,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting &&
+                    !snapshot.hasData) {
+                  return const Padding(
+                    padding: EdgeInsets.only(top: 24),
+                    child: SkeletonCards(),
+                  );
+                }
+                if (snapshot.hasError && !snapshot.hasData) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24.0),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.error_outline,
+                            size: 48,
+                            color: Colors.red,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            'Gagal memuat detail kebutuhan:\n${snapshot.error}',
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 12),
+                          OutlinedButton(
+                            onPressed: _refresh,
+                            child: const Text('Coba Lagi'),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                );
-              }
+                  );
+                }
 
-              final need = snapshot.data!;
-              final bool isAuthor = request.loggedIn &&
-                  currentUsername != null &&
-                  currentUsername == need.author;
+                final need = snapshot.data!;
+                final bool isAuthor = request.loggedIn &&
+                    currentUsername != null &&
+                    currentUsername == need.author;
 
-              return RefreshIndicator(
-                onRefresh: () async => _refresh(),
-                child: ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                  children: [
-                    const NeedBackRow(label: 'Papan Kebutuhan'),
+                return RefreshIndicator(
+                  onRefresh: _refresh,
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                    children: [
+                      NeedBackRow(
+                        label: 'Papan Kebutuhan',
+                        onTap: () => Navigator.pop(context, _hasChanges),
+                      ),
                     const SizedBox(height: 4),
                     NeedStyledCard(
                       child: Column(
@@ -427,6 +446,7 @@ class _NeedDetailPageState extends State<NeedDetailPage> {
             },
           ),
         ),
+      ),
       ),
     );
   }

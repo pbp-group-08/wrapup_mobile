@@ -6,6 +6,7 @@ import '../config.dart';
 import '../models/need.dart';
 import '../widgets/app_drawer.dart';
 import '../widgets/need_ui.dart';
+import '../widgets/wrapup_chrome.dart';
 import '../widgets/wrapup_sheets.dart';
 import 'login_page.dart';
 import 'need_detail_page.dart';
@@ -116,6 +117,7 @@ class _NeedsPageState extends State<NeedsPage> {
   Widget build(BuildContext context) {
     final request = context.watch<CookieRequest>();
     final isLoggedIn = request.loggedIn;
+    final canCreateNeed = isLoggedIn && !isSupplierSession(request);
     final username =
         isLoggedIn ? request.jsonData['username']?.toString() ?? '' : null;
 
@@ -201,7 +203,7 @@ class _NeedsPageState extends State<NeedsPage> {
               },
             ),
           ),
-          floatingActionButton: isLoggedIn
+          floatingActionButton: canCreateNeed
               ? FloatingActionButton.extended(
                   onPressed: _handleCreateNeed,
                   backgroundColor: NeedUiColors.ink,
