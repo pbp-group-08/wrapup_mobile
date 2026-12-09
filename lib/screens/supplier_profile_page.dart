@@ -37,11 +37,12 @@ class _SupplierProfilePageState extends State<SupplierProfilePage> {
   @override
   void initState() {
     super.initState();
-    // isi form lebih dulu jika data awal sudah tersedia
+    // isi form langsung dari data awal agar tidak menimpa ketikan pengguna
     if (widget.initialProfile != null) {
       _profile = widget.initialProfile;
       _fillControllers(widget.initialProfile!);
       _isLoading = false;
+      return;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadMyProfile();
@@ -241,7 +242,7 @@ class _SupplierProfilePageState extends State<SupplierProfilePage> {
           'Profil supplier berhasil dihapus.',
           isError: false,
         );
-        Navigator.pop(context, true);
+        Navigator.pop(context, 'deleted');
       }
     } catch (e) {
       if (!mounted) return;

@@ -124,9 +124,10 @@ class _LoginPageState extends State<LoginPage> {
               : 'Berhasil masuk sebagai $loggedUsername.',
           isError: false,
         );
-        Navigator.pushReplacement(
+        Navigator.pushAndRemoveUntil(
           context,
           MaterialPageRoute(builder: (_) => const HomePage()),
+          (_) => false,
         );
       } else {
         showSupplierSnackBar(
@@ -162,6 +163,11 @@ class _LoginPageState extends State<LoginPage> {
         context,
         'Berhasil keluar dari akun.',
         isError: false,
+      );
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => const HomePage()),
+        (_) => false,
       );
     } catch (e) {
       if (!mounted) return;

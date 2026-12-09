@@ -110,12 +110,12 @@ class _SuppliersPageState extends State<SuppliersPage> {
   }
 
   Future<void> _openMyProfile() async {
-    final changed = await Navigator.push<bool>(
+    final result = await Navigator.push<Object?>(
       context,
       MaterialPageRoute(builder: (_) => const SupplierProfilePage()),
     );
-    // muat ulang daftar jika profil pemasok baru dibuat atau diperbarui
-    if (changed == true && mounted) {
+    // muat ulang daftar jika profil pemasok dibuat, diperbarui, atau dihapus
+    if ((result == true || result == 'deleted') && mounted) {
       await _refresh();
     }
   }
