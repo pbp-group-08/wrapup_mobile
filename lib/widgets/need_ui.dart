@@ -1,11 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'menu_nav_item.dart';
-import '../screens/catalog_page.dart';
-import '../screens/groupbuy_page.dart';
-import '../screens/login_page.dart';
-import '../screens/needs_page.dart';
-import '../screens/suppliers_page.dart';
+import 'wrapup_chrome.dart';
 
 /// Token warna dan komponen bersama untuk modul Papan Kebutuhan sesuai desain Figma.
 class NeedUiColors {
@@ -114,209 +109,32 @@ ThemeData needTheme(BuildContext context) {
   );
 }
 
-/// AppBar Figma dengan logo (ketuk untuk membuka drawer) dan akun di kanan.
+/// AppBar bersama WrapUp dengan tombol menu di kiri atas, logo, dan akun di kanan.
 PreferredSizeWidget needAppBar(
   BuildContext context, {
   required String? username,
   VoidCallback? onAfterLogin,
+  bool showName = true,
+  bool loaded = true,
 }) {
-  return AppBar(
-    automaticallyImplyLeading: false,
-    toolbarHeight: 52,
-    titleSpacing: 20,
-    title: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Image.asset('assets/branding/logo-mark.png', height: 28),
-        const SizedBox(width: 8),
-        const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'WRAP UP!',
-              style: TextStyle(
-                fontFamily: needFont,
-                color: NeedUiColors.ink,
-                fontSize: 17,
-                height: 18 / 17,
-                letterSpacing: -0.65,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            Text(
-              'Eco Packaging Hub',
-              style: TextStyle(
-                fontFamily: needFont,
-                fontSize: 9,
-                height: 13 / 9,
-                fontWeight: FontWeight.w700,
-                color: NeedUiColors.muted,
-              ),
-            ),
-          ],
-        ),
-      ],
-    ),
-    actions: [
-      if (username == null)
-        FilledButton(
-          style: FilledButton.styleFrom(
-            minimumSize: const Size(0, 36),
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-            textStyle: const TextStyle(
-              fontFamily: needFont,
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          onPressed: () async {
-            await Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const LoginPage()),
-            );
-            onAfterLogin?.call();
-          },
-          child: const Text('Log In'),
-        )
-      else
-        InkWell(
-          borderRadius: BorderRadius.circular(999),
-          onTap: () async {
-            await Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const LoginPage()),
-            );
-            onAfterLogin?.call();
-          },
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (MediaQuery.sizeOf(context).width >= 360)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 96),
-                    child: Text(
-                      username,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontFamily: needFont,
-                        color: Colors.black,
-                        fontSize: 12,
-                        letterSpacing: -0.48,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                ),
-              CircleAvatar(
-                radius: 18,
-                backgroundColor: NeedUiColors.ink,
-                foregroundColor: Colors.white,
-                child: Text(
-                  username.isEmpty ? '?' : username[0].toUpperCase(),
-                  style: const TextStyle(
-                    fontFamily: needFont,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      const SizedBox(width: 20),
-    ],
+  return wrapUpAppBar(
+    context,
+    username: username,
+    showName: showName,
+    loaded: loaded,
   );
 }
 
-/// Tab bar bawah sesuai Figma dengan tab Kebutuhan aktif.
+/// Tab bar bawah bersama WrapUp dengan tab Kebutuhan aktif.
 class NeedNavBar extends StatelessWidget {
   /// true di halaman daftar kebutuhan, supaya tab Kebutuhan tidak reload halaman yang sama.
   final bool atList;
 
   const NeedNavBar({super.key, this.atList = false});
 
-  void _open(BuildContext context, Widget page) => Navigator.pushAndRemoveUntil(
-    context,
-    MaterialPageRoute(builder: (_) => page),
-    (_) => false,
-  );
-
   @override
   Widget build(BuildContext context) {
-    Widget item(String label, String icon, Widget? Function() page) {
-      final active = label == 'Kebutuhan';
-      final color = active ? NeedUiColors.ink : NeedUiColors.muted;
-      return Expanded(
-        child: InkWell(
-          onTap: () {
-            final target = page();
-            if (target != null) _open(context, target);
-          },
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 58,
-                height: 29,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: active ? NeedUiColors.navActiveBg : null,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Image.asset(
-                  'assets/groupbuy/$icon.png',
-                  width: 21,
-                  height: 21,
-                  color: color,
-                ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: needFont,
-                  color: color,
-                  fontSize: 10,
-                  height: 1.5,
-                  fontWeight: active ? FontWeight.w800 : FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return Material(
-      color: Colors.white,
-      shape: const Border(top: BorderSide(color: Color(0xFFECEFEC))),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 64,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 4, 10, 0),
-            child: Row(
-              children: [
-                const MenuNavItem(),
-                item('Katalog', 'tab-katalog', () => const CatalogPage()),
-                item('Patungan', 'tab-patungan', () => const GroupbuyPage()),
-                item('Supplier', 'tab-supplier', () => const SuppliersPage()),
-                item(
-                  'Kebutuhan',
-                  'tab-kebutuhan',
-                  () => atList ? null : const NeedsPage(),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
+    return WrapUpNavBar(activeTab: WrapUpTab.needs, atList: atList);
   }
 }
 
