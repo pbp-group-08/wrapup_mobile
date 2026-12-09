@@ -1,11 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../widgets/menu_nav_item.dart';
-import 'catalog_page.dart';
-import 'groupbuy_page.dart';
-import 'login_page.dart';
-import 'needs_page.dart';
-import 'suppliers_page.dart';
+import '../widgets/wrapup_chrome.dart';
 
 /// palet warna dan komponen visual modul pemasok dan autentikasi sesuai figma mobile.
 class SupplierColors {
@@ -204,216 +199,30 @@ class SupplierGlowCard extends StatelessWidget {
   }
 }
 
-/// appbar figma dengan logo dan status akun di kanan.
+/// appbar bersama wrapup dengan tombol menu kiri atas dan status akun di kanan.
 PreferredSizeWidget suppliersAppBar(
   BuildContext context, {
   required String? username,
+  bool showName = true,
+  bool loaded = true,
   bool showLoginButton = true,
   VoidCallback? onAfterLogin,
-}) {
-  return AppBar(
-    automaticallyImplyLeading: false,
-    toolbarHeight: 52,
-    titleSpacing: 20,
-    title: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Image.asset('assets/branding/logo-mark.png', height: 28),
-        const SizedBox(width: 8),
-        const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'WRAP UP!',
-              style: TextStyle(
-                fontFamily: suppliersFont,
-                color: SupplierColors.ink,
-                fontSize: 17,
-                height: 18 / 17,
-                letterSpacing: -0.65,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            Text(
-              'Eco Packaging Hub',
-              style: TextStyle(
-                fontFamily: suppliersFont,
-                fontSize: 9,
-                height: 13 / 9,
-                fontWeight: FontWeight.w700,
-                color: SupplierColors.navMuted,
-              ),
-            ),
-          ],
-        ),
-      ],
-    ),
-    actions: [
-      if (username == null) ...[
-        if (showLoginButton)
-          FilledButton(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(0, 36),
-              padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 10),
-              textStyle: const TextStyle(
-                fontFamily: suppliersFont,
-                fontSize: 12,
-                letterSpacing: -0.36,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            onPressed: () async {
-              await Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const LoginPage()),
-              );
-              onAfterLogin?.call();
-            },
-            child: const Text('Log In'),
-          ),
-      ] else
-        InkWell(
-          borderRadius: BorderRadius.circular(999),
-          onTap: !showLoginButton
-              ? null
-              : () async {
-                  await Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const LoginPage()),
-                  );
-                  onAfterLogin?.call();
-                },
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // sembunyikan username di layar sempit (< 360px) agar header tidak overflow
-              if (MediaQuery.sizeOf(context).width >= 360)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 115),
-                    child: Text(
-                      username,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontFamily: suppliersFont,
-                        color: Colors.black,
-                        fontSize: 12,
-                        letterSpacing: -0.48,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                ),
-              CircleAvatar(
-                radius: 19,
-                backgroundColor: SupplierColors.ink,
-                foregroundColor: Colors.white,
-                child: Text(
-                  username.isEmpty ? 'U' : username[0].toUpperCase(),
-                  style: const TextStyle(
-                    fontFamily: suppliersFont,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      const SizedBox(width: 20),
-    ],
-  );
-}
+}) => wrapUpAppBar(
+  context,
+  username: username,
+  showName: showName,
+  loaded: loaded && (showLoginButton || username != null),
+);
 
-/// bilah navigasi bawah 5 tab (menu + 4 modul) sesuai desain figma.
+/// bilah navigasi bawah bersama wrapup dengan tab aktif pemasok.
 class SupplierNavBar extends StatelessWidget {
   final bool atList;
 
   const SupplierNavBar({super.key, this.atList = false});
 
-  void _open(BuildContext context, Widget page) => Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(builder: (_) => page),
-        (_) => false,
-      );
-
   @override
-  Widget build(BuildContext context) {
-    Widget item(String label, String icon, Widget? Function() page) {
-      final active = label == 'Supplier';
-      final color = active ? SupplierColors.ink : SupplierColors.navMuted;
-      return Expanded(
-        child: InkWell(
-          onTap: () {
-            final target = page();
-            if (target != null) _open(context, target);
-          },
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 58,
-                height: 29,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: active ? SupplierColors.navActiveBg : null,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Image.asset(
-                  'assets/groupbuy/$icon.png',
-                  width: 21,
-                  height: 21,
-                  color: color,
-                ),
-              ),
-              const SizedBox(height: 3),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    fontFamily: suppliersFont,
-                    color: color,
-                    fontSize: 10,
-                    height: 1.5,
-                    fontWeight: active ? FontWeight.w800 : FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return Material(
-      color: Colors.white,
-      shape: const Border(top: BorderSide(color: Color(0xFFECEFEC))),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 64,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
-            child: Row(
-              children: [
-                const MenuNavItem(),
-                item('Katalog', 'tab-katalog', () => const CatalogPage()),
-                item('Patungan', 'tab-patungan', () => const GroupbuyPage()),
-                item(
-                  'Supplier',
-                  'tab-supplier',
-                  () => atList ? null : const SuppliersPage(),
-                ),
-                item('Kebutuhan', 'tab-kebutuhan', () => const NeedsPage()),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      WrapUpNavBar(activeTab: WrapUpTab.suppliers, atList: atList);
 }
 
 /// chip filter berbentuk pil sesuai desain figma.
