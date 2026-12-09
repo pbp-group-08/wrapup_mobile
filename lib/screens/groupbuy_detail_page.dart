@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 
 import '../models/campaign.dart';
 import '../services/groupbuy_api.dart';
-import '../widgets/app_drawer.dart';
 import '../widgets/wrapup_sheets.dart';
 import 'groupbuy_widgets.dart';
 
@@ -85,7 +84,9 @@ class _GroupbuyDetailPageState extends State<GroupbuyDetailPage> {
     if (qty == null || qty < 1) {
       showMessage(
         context,
-        'Isi jumlah antara 1 dan $maxQty pcs.',
+        maxQty < 1
+            ? 'Kuota kampanye sudah penuh.'
+            : 'Isi jumlah antara 1 dan $maxQty pcs.',
         isError: true,
       );
       return;
@@ -163,7 +164,6 @@ class _GroupbuyDetailPageState extends State<GroupbuyDetailPage> {
             username: _user?.username,
             loaded: c != null,
           ),
-          drawer: const AppDrawer(),
           bottomNavigationBar: const GroupbuyNavBar(),
           body: _error != null
               ? MessageView(

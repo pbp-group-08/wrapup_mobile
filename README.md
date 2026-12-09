@@ -108,7 +108,7 @@ UMKM adalah usaha kecil seperti warung makan, kedai minuman, bakery, dan katerin
 Supplier adalah produsen atau distributor kemasan ramah lingkungan. Supplier dapat:
 - Membuat dan mengelola profil usaha
 - Menambah dan mengelola produk beserta harga dan MOQ
-- Melihat kebutuhan dan kampanye patungan yang sedang berlangsung (hanya UMKM yang dapat membuat atau bergabung ke kampanye)
+- Melihat kebutuhan di Papan Kebutuhan (fitur patungan beli khusus untuk UMKM)
 - Menerima ulasan dan rating dari UMKM
 </details>
 

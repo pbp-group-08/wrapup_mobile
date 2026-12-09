@@ -327,6 +327,7 @@ PreferredSizeWidget wrapUpAppBar(
   String? username,
   bool loaded = true,
   bool showName = false,
+  VoidCallback? onAfterLogin,
 }) {
   final wide = MediaQuery.sizeOf(context).width >= 360;
 
@@ -390,45 +391,69 @@ PreferredSizeWidget wrapUpAppBar(
               fontWeight: FontWeight.w800,
             ),
           ),
-          onPressed: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const LoginPage()),
-          ),
+          onPressed: () async {
+            await Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const LoginPage()),
+            );
+            onAfterLogin?.call();
+          },
           child: const Text('Log In'),
         )
-      else ...[
-        if (showName && wide)
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 96),
-              child: Text(
-                username,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontFamily: _font,
-                  color: Colors.black,
-                  fontSize: 12,
-                  letterSpacing: -0.4,
-                  fontWeight: FontWeight.w800,
-                ),
+      else
+        Tooltip(
+          message: 'Akun Saya',
+          child: InkWell(
+            key: const Key('wrapup-account-button'),
+            borderRadius: BorderRadius.circular(999),
+            onTap: () async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const LoginPage()),
+              );
+              onAfterLogin?.call();
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (showName && wide)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 96),
+                        child: Text(
+                          username,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: _font,
+                            color: Colors.black,
+                            fontSize: 12,
+                            letterSpacing: -0.4,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                  CircleAvatar(
+                    radius: 17,
+                    backgroundColor: _ink,
+                    foregroundColor: Colors.white,
+                    child: Text(
+                      username.isEmpty ? '?' : username[0].toUpperCase(),
+                      style: const TextStyle(
+                        fontFamily: _font,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
-        CircleAvatar(
-          radius: 17,
-          backgroundColor: _ink,
-          foregroundColor: Colors.white,
-          child: Text(
-            username.isEmpty ? '?' : username[0].toUpperCase(),
-            style: const TextStyle(
-              fontFamily: _font,
-              fontSize: 11.5,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
         ),
-      ],
       const SizedBox(width: 14),
     ],
   );

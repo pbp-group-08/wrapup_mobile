@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
-import '../widgets/app_drawer.dart';
 import '../widgets/wrapup_chrome.dart';
 import 'catalog_page.dart';
 import 'groupbuy_page.dart';
@@ -63,7 +62,6 @@ class HomePage extends StatelessWidget {
           ),
           child: Scaffold(
             backgroundColor: Colors.transparent,
-            drawer: const AppDrawer(),
             appBar: wrapUpAppBar(context, username: username, showName: true),
             bottomNavigationBar: const WrapUpNavBar(activeTab: WrapUpTab.home),
             body: SingleChildScrollView(

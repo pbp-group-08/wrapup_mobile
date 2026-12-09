@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 import 'package:wrapup_mobile/screens/groupbuy_style.dart';
+import 'package:wrapup_mobile/screens/login_page.dart';
 import 'package:wrapup_mobile/widgets/app_drawer.dart';
 import 'package:wrapup_mobile/widgets/wrapup_chrome.dart';
 
@@ -76,5 +77,34 @@ void main() {
     expect(find.text('Patungan'), findsNothing);
     expect(find.text('Supplier'), findsOneWidget);
     expect(find.text('Kebutuhan'), findsOneWidget);
+  });
+
+  testWidgets('Avatar akun di kanan atas wrapUpAppBar membuka LoginPage', (
+    tester,
+  ) async {
+    final loggedInReq = CookieRequest()
+      ..loggedIn = true
+      ..jsonData = {'username': 'umkm_kopi', 'role': 'UMKM'};
+
+    await tester.pumpWidget(
+      Provider<CookieRequest>.value(
+        value: loggedInReq,
+        child: MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              appBar: wrapUpAppBar(
+                context,
+                username: 'umkm_kopi',
+                showName: true,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('wrapup-account-button')));
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginPage), findsOneWidget);
   });
 }

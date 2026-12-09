@@ -5,7 +5,6 @@ import 'package:provider/provider.dart';
 import '../models/campaign.dart';
 import '../services/groupbuy_api.dart';
 import '../widgets/wrapup_sheets.dart';
-import '../widgets/app_drawer.dart';
 import '../widgets/wrapup_chrome.dart';
 import 'catalog_page.dart';
 import 'groupbuy_filter_sheet.dart';
@@ -129,7 +128,6 @@ class _GroupbuyPageState extends State<GroupbuyPage> {
             showName: true,
             loaded: _userLoaded,
           ),
-          drawer: const AppDrawer(),
           bottomNavigationBar: const GroupbuyNavBar(atList: true),
           // Slotnya selalu terisi: kalau null lalu muncul, Scaffold memutar dan
           // memperbesar tombolnya.

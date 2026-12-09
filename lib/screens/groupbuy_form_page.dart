@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 
 import '../models/campaign.dart';
 import '../services/groupbuy_api.dart';
-import '../widgets/app_drawer.dart';
 import '../widgets/wrapup_sheets.dart';
 import 'groupbuy_widgets.dart';
 
@@ -54,7 +53,7 @@ class _GroupbuyFormPageState extends State<GroupbuyFormPage> {
 
   Future<void> _pickDeadline() async {
     final picked = await pickDeadline(context, _deadline);
-    if (picked != null) setState(() => _deadline = picked);
+    if (picked != null && mounted) setState(() => _deadline = picked);
   }
 
   Future<void> _submit() async {
@@ -88,7 +87,6 @@ class _GroupbuyFormPageState extends State<GroupbuyFormPage> {
           username: _username,
           loaded: _username != null,
         ),
-        drawer: const AppDrawer(),
         bottomNavigationBar: const GroupbuyNavBar(),
         body: FutureBuilder<List<ProductOption>>(
           future: _products,
