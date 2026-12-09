@@ -304,6 +304,86 @@ void main() {
       expect(find.text('Hapus Ulasan'), findsOneWidget);
       expect(find.text('Tidak jadi'), findsOneWidget);
     });
+
+    testWidgets(
+        'Akun SUPPLIER tidak melihat tombol Tulis Ulasan maupun chip Ulasan Saya',
+        (tester) async {
+      tester.view.physicalSize = const Size(390, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final fakeRequest = _FakeCookieRequest(
+        reviewsPayload: {
+          'results': [sampleReviewJson],
+        },
+        loggedInUser: {'id': 2, 'username': 'supplier_eco', 'role': 'SUPPLIER'},
+      );
+
+      await tester.pumpWidget(
+        Provider<CookieRequest>.value(
+          value: fakeRequest,
+          child: const MaterialApp(
+            home: ReviewsPage(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Tulis Ulasan'), findsNothing);
+      expect(find.text('Ulasan Saya'), findsNothing);
+      expect(
+        find.text('Hanya akun UMKM yang dapat menulis ulasan pemasok.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets(
+        'Status sudah mengulas (hasReviewed) tetap terjaga walau hasil pencarian q kosong',
+        (tester) async {
+      tester.view.physicalSize = const Size(390, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final fakeRequest = _FakeCookieRequest(
+        reviewsPayload: {
+          'results': [sampleReviewJson],
+        },
+        loggedInUser: {'id': 5, 'username': 'umkm_kue', 'role': 'UMKM'},
+      );
+
+      await tester.pumpWidget(
+        Provider<CookieRequest>.value(
+          value: fakeRequest,
+          child: const MaterialApp(
+            home: ReviewsPage(initialSupplierId: 1),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'Anda sudah memberi ulasan untuk supplier ini. Edit atau hapus di bawah.',
+        ),
+        findsOneWidget,
+      );
+
+      // Saat mencari kata kunci yang hasilnya kosong, tombol Tulis Ulasan tidak boleh muncul lagi
+      fakeRequest.reviewsPayload = {'results': []};
+      await tester.tap(find.byKey(const ValueKey('toggle_search_button')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'tidak_ada_hasil');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'Anda sudah memberi ulasan untuk supplier ini. Edit atau hapus di bawah.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Tulis Ulasan'), findsNothing);
+    });
   });
 }
 
