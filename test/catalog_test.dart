@@ -251,7 +251,8 @@ void main() {
       expect(find.text('Piring Bagasse (Ampas Tebu)'), findsWidgets);
       expect(find.text('Rp12.500 / pcs'), findsOneWidget);
       expect(find.text('MOQ 1000'), findsOneWidget);
-      expect(find.text('Detail & Program Patungan'), findsOneWidget);
+      expect(find.text('Lihat Detail'), findsOneWidget);
+      expect(find.text('Detail & Program Patungan'), findsNothing);
 
       // Pastikan chip MOQ rata kanan sejajar dengan badge Produk Anda.
       final moqRight = tester.getTopRight(find.text('MOQ 1000')).dx;
@@ -273,6 +274,51 @@ void main() {
 
       expect(find.text('Tambah Produk'), findsNothing);
       expect(find.text('Patungan'), findsOneWidget);
+      expect(find.text('Detail & Program Patungan'), findsOneWidget);
+    });
+
+    testWidgets('CatalogPage header dan navbar aman di 320x640 dengan textScaler 1.3 untuk Supplier', (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final supplierReq = FakeCatalogRequest(
+        {
+          '/catalog/api/products/': (_) => {'results': [ownedProduct]},
+          '/suppliers/api/profile/': (_) => {'id': 10},
+        },
+        isLoggedIn: true,
+        userData: {'username': 'supplier_eco', 'role': 'SUPPLIER'},
+      );
+
+      await tester.pumpWidget(
+        Provider<CookieRequest>.value(
+          value: supplierReq,
+          child: MaterialApp(
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: const TextScaler.linear(1.3),
+              ),
+              child: child!,
+            ),
+            home: const CatalogPage(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Katalog'), findsOneWidget);
+      expect(find.text('Supplier'), findsOneWidget);
+      expect(find.text('Kebutuhan'), findsOneWidget);
+      expect(find.text('Patungan'), findsNothing);
+
+      await tester.tap(find.byKey(const Key('wrapup-menu-button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('wrapup-menu-panel')), findsOneWidget);
     });
 
     testWidgets('ProductDetailPage menampilkan Ubah & Hapus hanya untuk supplier pemilik dan bisa menghapus produk', (tester) async {
@@ -305,7 +351,7 @@ void main() {
       expect(ownerReq.postedPaths, contains('/catalog/api/products/1/delete/'));
     });
 
-    testWidgets('ProductDetailPage menyembunyikan Ubah & Hapus untuk supplier lain', (tester) async {
+    testWidgets('ProductDetailPage menyembunyikan Ubah, Hapus, dan Patungan untuk supplier lain', (tester) async {
       final otherSupplierReq = FakeCatalogRequest(
         {
           '/catalog/api/products/1/': (_) => ownedProduct,
@@ -322,7 +368,31 @@ void main() {
 
       expect(find.text('Ubah Produk'), findsNothing);
       expect(find.text('Hapus'), findsNothing);
+      expect(find.text('Lihat Program Patungan'), findsNothing);
+    });
+
+    testWidgets('ProductDetailPage menampilkan Lihat Program Patungan untuk UMKM dan menampilkan error refresh', (tester) async {
+      final umkmReq = FakeCatalogRequest(
+        {
+          '/catalog/api/products/1/': (_) => {'error': 'Produk sudah dihapus.'},
+        },
+        isLoggedIn: true,
+        userData: {'id': 7, 'username': 'umkm_kopi', 'role': 'UMKM'},
+      );
+
+      await tester.pumpWidget(
+        _wrapCatalog(
+          umkmReq,
+          ProductDetailPage(
+            productId: 1,
+            initialProduct: Product.fromJson(ownedProduct),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
       expect(find.text('Lihat Program Patungan'), findsOneWidget);
+      expect(find.text('Produk sudah dihapus.'), findsOneWidget);
     });
 
     testWidgets('ProductFormPage mengirim payload create ke endpoint DRF', (tester) async {
