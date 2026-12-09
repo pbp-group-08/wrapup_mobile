@@ -6,7 +6,6 @@ import 'package:wrapup_mobile/models/need.dart';
 import 'package:wrapup_mobile/screens/need_detail_page.dart';
 import 'package:wrapup_mobile/screens/need_form_page.dart';
 import 'package:wrapup_mobile/screens/needs_page.dart';
-import 'package:wrapup_mobile/widgets/app_drawer.dart';
 
 void main() {
   final sampleNeedJson = {
@@ -257,7 +256,7 @@ void main() {
       expect(find.text('Batal'), findsOneWidget);
     });
 
-    testWidgets('Tab Menu di NeedNavBar membuka drawer, logo tidak bisa diklik',
+    testWidgets('Tombol menu di header membuka panel menu, logo tidak bisa diklik',
         (tester) async {
       await tester.pumpWidget(
         Provider(
@@ -270,11 +269,11 @@ void main() {
 
       await tester.tap(find.text('WRAP UP!'), warnIfMissed: false);
       await tester.pumpAndSettle();
-      expect(find.byType(AppDrawer), findsNothing);
+      expect(find.byKey(const Key('wrapup-menu-panel')), findsNothing);
 
-      await tester.tap(find.text('Menu'));
+      await tester.tap(find.byKey(const Key('wrapup-menu-button')));
       await tester.pumpAndSettle();
-      expect(find.byType(AppDrawer), findsOneWidget);
+      expect(find.byKey(const Key('wrapup-menu-panel')), findsOneWidget);
     });
   });
 }
