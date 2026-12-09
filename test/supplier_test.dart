@@ -366,7 +366,7 @@ void main() {
     );
 
     testWidgets(
-      'tab Menu membuka drawer di daftar, detail, dan profil supplier',
+      'tombol menu membuka panel wrapup di daftar, detail, dan profil supplier',
       (tester) async {
         final supplier = Supplier.fromJson(sampleSupplierJson);
         final request = FakeSupplierRequest(
@@ -387,10 +387,14 @@ void main() {
 
         await tester.pumpWidget(_wrap(request, const SuppliersPage()));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Menu'));
+        expect(find.text('Patungan'), findsNothing);
+        await tester.tap(find.byKey(const Key('wrapup-menu-button')));
         await tester.pumpAndSettle();
-        expect(find.byType(Drawer), findsOneWidget);
-        Navigator.of(tester.element(find.byType(Drawer))).pop();
+        expect(find.byKey(const Key('wrapup-menu-panel')), findsOneWidget);
+        expect(find.text('Patungan Beli'), findsNothing);
+        Navigator.of(
+          tester.element(find.byKey(const Key('wrapup-menu-panel'))),
+        ).pop();
         await tester.pumpAndSettle();
 
         await tester.pumpWidget(
@@ -403,10 +407,12 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Menu'));
+        await tester.tap(find.byKey(const Key('wrapup-menu-button')));
         await tester.pumpAndSettle();
-        expect(find.byType(Drawer), findsOneWidget);
-        Navigator.of(tester.element(find.byType(Drawer))).pop();
+        expect(find.byKey(const Key('wrapup-menu-panel')), findsOneWidget);
+        Navigator.of(
+          tester.element(find.byKey(const Key('wrapup-menu-panel'))),
+        ).pop();
         await tester.pumpAndSettle();
 
         await tester.pumpWidget(
@@ -416,9 +422,9 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Menu'));
+        await tester.tap(find.byKey(const Key('wrapup-menu-button')));
         await tester.pumpAndSettle();
-        expect(find.byType(Drawer), findsOneWidget);
+        expect(find.byKey(const Key('wrapup-menu-panel')), findsOneWidget);
       },
     );
 
