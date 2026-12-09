@@ -255,6 +255,15 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('umkm_kemasan_panjang_sekali'), findsNothing);
       expect(find.byType(CircleAvatar), findsOneWidget);
+
+      // Ketuk logo tidak membuka drawer, ketuk tab 'Menu' membuka drawer
+      await tester.tap(find.text('WRAP UP!'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(find.byType(Drawer), findsNothing);
+
+      await tester.tap(find.text('Menu'));
+      await tester.pumpAndSettle();
+      expect(find.byType(Drawer), findsOneWidget);
     });
 
     testWidgets(
