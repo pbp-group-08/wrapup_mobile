@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../config.dart';
 import '../models/product.dart';
 import '../widgets/app_drawer.dart';
+import '../widgets/wrapup_chrome.dart';
 import '../widgets/wrapup_sheets.dart';
 import 'catalog_style.dart';
 import 'groupbuy_page.dart';
@@ -108,19 +109,27 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
           _isLoading = false;
         });
       } else {
+        final message = (response is Map && response['error'] != null)
+            ? response['error'].toString()
+            : 'Produk tidak ditemukan.';
         setState(() {
-          _errorMessage = (response is Map && response['error'] != null)
-              ? response['error'].toString()
-              : 'Produk tidak ditemukan.';
+          _errorMessage = message;
           _isLoading = false;
         });
+        if (_product != null) {
+          showCatalogSnackBar(context, message, isError: true);
+        }
       }
     } catch (e) {
       if (!mounted) return;
+      final message = 'Gagal memuat detail produk: $e';
       setState(() {
-        _errorMessage = 'Gagal memuat detail produk: $e';
+        _errorMessage = message;
         _isLoading = false;
       });
+      if (_product != null) {
+        showCatalogSnackBar(context, message, isError: true);
+      }
     }
   }
 
@@ -191,6 +200,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
         : null;
     final product = _product;
     final canManage = _canManageProduct(request, product);
+    final isSupplier = isSupplierSession(request);
 
     return Theme(
       data: catalogTheme(context),
@@ -212,14 +222,14 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
             ),
             drawer: const AppDrawer(),
             bottomNavigationBar: const CatalogNavBar(),
-            body: _buildBody(product, canManage),
+            body: _buildBody(product, canManage, isSupplier),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildBody(Product? product, bool canManage) {
+  Widget _buildBody(Product? product, bool canManage, bool isSupplier) {
     if (_isLoading && product == null) {
       return const Padding(
         padding: EdgeInsets.only(top: 24),
@@ -411,8 +421,8 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
               ],
             ),
           ),
-          const SizedBox(height: 16),
-          if (canManage)
+          if (canManage) ...[
+            const SizedBox(height: 16),
             Row(
               children: [
                 Expanded(
@@ -433,8 +443,9 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                   ),
                 ),
               ],
-            )
-          else
+            ),
+          ] else if (!isSupplier) ...[
+            const SizedBox(height: 16),
             SizedBox(
               width: double.infinity,
               child: FilledButton(
@@ -445,6 +456,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                 child: const Text('Lihat Program Patungan'),
               ),
             ),
+          ],
           const Padding(
             padding: EdgeInsets.only(top: 18),
             child: CatalogFooter(),

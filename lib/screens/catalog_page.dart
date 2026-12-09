@@ -365,6 +365,7 @@ class _CatalogPageState extends State<CatalogPage> {
                         isOwner:
                             currentSupplierId != null &&
                             product.supplier == currentSupplierId,
+                        isSupplier: isSupplier,
                         onTap: () => _openDetail(product, currentSupplierId),
                       ),
                     ),
@@ -464,12 +465,14 @@ class _CatalogHero extends StatelessWidget {
 class ProductCard extends StatelessWidget {
   final Product product;
   final bool isOwner;
+  final bool isSupplier;
   final VoidCallback? onTap;
 
   const ProductCard({
     super.key,
     required this.product,
     this.isOwner = false,
+    this.isSupplier = false,
     this.onTap,
   });
 
@@ -619,7 +622,9 @@ class ProductCard extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
               ),
               onPressed: onTap,
-              child: const Text('Detail & Program Patungan'),
+              child: Text(
+                isSupplier ? 'Lihat Detail' : 'Detail & Program Patungan',
+              ),
             ),
           ),
         ],
