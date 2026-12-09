@@ -6,6 +6,7 @@ import '../config.dart';
 import '../models/need.dart';
 import '../widgets/app_drawer.dart';
 import '../widgets/need_ui.dart';
+import '../widgets/wrapup_sheets.dart';
 import 'login_page.dart';
 import 'need_detail_page.dart';
 import 'need_form_page.dart';
@@ -82,34 +83,17 @@ class _NeedsPageState extends State<NeedsPage> {
   void _handleCreateNeed() async {
     final request = context.read<CookieRequest>();
     if (!request.loggedIn) {
-      final shouldLogin = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => Theme(
-          data: needTheme(ctx),
-          child: AlertDialog(
-            backgroundColor: Colors.white,
-            title: const Text('Perlu Masuk'),
-            content: const Text(
-              'Anda harus masuk terlebih dahulu untuk memposting kebutuhan kemasan baru.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Batal'),
-              ),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: NeedUiColors.ink,
-                ),
-                onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Masuk'),
-              ),
-            ],
-          ),
-        ),
+      final shouldLogin = await showConfirmSheet(
+        context,
+        title: 'Perlu Masuk',
+        message:
+            'Anda harus masuk terlebih dahulu untuk memposting kebutuhan kemasan baru.',
+        confirmLabel: 'Masuk',
+        cancelLabel: 'Batal',
+        danger: false,
       );
 
-      if (shouldLogin == true && mounted) {
+      if (shouldLogin && mounted) {
         await Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => const LoginPage()),
@@ -170,10 +154,7 @@ class _NeedsPageState extends State<NeedsPage> {
                     _buildListHeader(isLoading ? null : needs.length),
                     const SizedBox(height: 12),
                     if (isLoading)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 48),
-                        child: Center(child: CircularProgressIndicator()),
-                      )
+                      const SkeletonCards()
                     else if (hasError)
                       _Message(
                         icon: Icons.cloud_off,

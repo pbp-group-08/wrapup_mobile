@@ -8,6 +8,7 @@ import '../config.dart';
 import '../models/need.dart';
 import '../widgets/app_drawer.dart';
 import '../widgets/need_ui.dart';
+import '../widgets/wrapup_sheets.dart';
 import 'need_form_page.dart';
 
 /// Halaman detail untuk melihat informasi lengkap satu kebutuhan kemasan
@@ -77,32 +78,17 @@ class _NeedDetailPageState extends State<NeedDetailPage> {
   }
 
   Future<void> _handleFulfill(Need need) async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => Theme(
-        data: needTheme(ctx),
-        child: AlertDialog(
-          backgroundColor: Colors.white,
-          title: const Text('Tandai Terpenuhi'),
-          content: const Text(
-            'Apakah Anda yakin kebutuhan ini sudah terpenuhi oleh supplier?',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Batal'),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: NeedUiColors.ink),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Ya, Terpenuhi'),
-            ),
-          ],
-        ),
-      ),
+    final confirm = await showConfirmSheet(
+      context,
+      title: 'Tandai Terpenuhi',
+      message:
+          'Apakah Anda yakin kebutuhan ini sudah terpenuhi oleh supplier?',
+      confirmLabel: 'Tandai Terpenuhi',
+      cancelLabel: 'Batal',
+      danger: false,
     );
 
-    if (confirm != true || !mounted) return;
+    if (!confirm || !mounted) return;
 
     setState(() => _isActionLoading = true);
     final request = context.read<CookieRequest>();
@@ -141,32 +127,17 @@ class _NeedDetailPageState extends State<NeedDetailPage> {
   }
 
   Future<void> _handleDelete(Need need) async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => Theme(
-        data: needTheme(ctx),
-        child: AlertDialog(
-          backgroundColor: Colors.white,
-          title: const Text('Hapus Kebutuhan'),
-          content: const Text(
-            'Apakah Anda yakin ingin menghapus kebutuhan ini? Tindakan ini tidak dapat dibatalkan.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Batal'),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Hapus'),
-            ),
-          ],
-        ),
-      ),
+    final confirm = await showConfirmSheet(
+      context,
+      title: 'Hapus Kebutuhan',
+      message:
+          'Apakah Anda yakin ingin menghapus kebutuhan ini? Tindakan ini tidak dapat dibatalkan.',
+      confirmLabel: 'Hapus Kebutuhan',
+      cancelLabel: 'Batal',
+      danger: true,
     );
 
-    if (confirm != true || !mounted) return;
+    if (!confirm || !mounted) return;
 
     setState(() => _isActionLoading = true);
     final request = context.read<CookieRequest>();
@@ -240,7 +211,10 @@ class _NeedDetailPageState extends State<NeedDetailPage> {
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting &&
                   !snapshot.hasData) {
-                return const Center(child: CircularProgressIndicator());
+                return const Padding(
+                  padding: EdgeInsets.only(top: 24),
+                  child: SkeletonCards(),
+                );
               }
               if (snapshot.hasError && !snapshot.hasData) {
                 return Center(

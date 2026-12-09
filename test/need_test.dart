@@ -6,6 +6,7 @@ import 'package:wrapup_mobile/models/need.dart';
 import 'package:wrapup_mobile/screens/need_detail_page.dart';
 import 'package:wrapup_mobile/screens/need_form_page.dart';
 import 'package:wrapup_mobile/screens/needs_page.dart';
+import 'package:wrapup_mobile/widgets/app_drawer.dart';
 
 void main() {
   final sampleNeedJson = {
@@ -254,6 +255,26 @@ void main() {
       expect(find.text('Kota / Kabupaten *'), findsOneWidget);
       expect(find.text('Simpan Kebutuhan'), findsOneWidget);
       expect(find.text('Batal'), findsOneWidget);
+    });
+
+    testWidgets('Tab Menu di NeedNavBar membuka drawer, logo tidak bisa diklik',
+        (tester) async {
+      await tester.pumpWidget(
+        Provider(
+          create: (_) => CookieRequest(),
+          child: const MaterialApp(
+            home: NeedsPage(),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('WRAP UP!'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(find.byType(AppDrawer), findsNothing);
+
+      await tester.tap(find.text('Menu'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AppDrawer), findsOneWidget);
     });
   });
 }
