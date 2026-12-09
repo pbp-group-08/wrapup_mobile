@@ -11,6 +11,7 @@ import '../screens/login_page.dart';
 import '../screens/needs_page.dart';
 import '../screens/reviews_page.dart';
 import '../screens/suppliers_page.dart';
+import 'wrapup_chrome.dart';
 
 /// Navigasi utama aplikasi. Halaman modul baru ditambahkan ke daftar [_items].
 class AppDrawer extends StatelessWidget {
@@ -47,7 +48,12 @@ class AppDrawer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final account = context.read<CookieRequest>().loggedIn
+    final request = context.read<CookieRequest>();
+    final hideGroupbuy = isSupplierSession(request);
+    final items = hideGroupbuy
+        ? _items.where((item) => item.title != 'Patungan Beli').toList()
+        : _items;
+    final account = request.loggedIn
         ? _DrawerItem(
             'Akun Saya',
             Icons.person_outline,
@@ -98,7 +104,7 @@ class AppDrawer extends StatelessWidget {
                   ),
                 ),
               ),
-              for (final item in [..._items, account])
+              for (final item in [...items, account])
                 ListTile(
                   leading: Icon(item.icon, color: GroupbuyColors.ink),
                   title: Text(

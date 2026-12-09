@@ -2,12 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../widgets/menu_nav_item.dart';
-import 'catalog_page.dart';
-import 'groupbuy_page.dart';
-import 'login_page.dart';
-import 'needs_page.dart';
-import 'suppliers_page.dart';
+import '../widgets/wrapup_chrome.dart';
 
 /// Gaya modul Patungan, mengikuti halaman mobile di Figma. Dipakai hanya oleh modul ini.
 class GroupbuyColors {
@@ -197,104 +192,14 @@ PreferredSizeWidget groupbuyAppBar(
   required String? username,
   bool showName = false,
   bool loaded = true,
-}) {
-  return AppBar(
-    automaticallyImplyLeading: false,
-    toolbarHeight: 52,
-    titleSpacing: 20,
-    title: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Image.asset('assets/branding/logo-mark.png', height: 29),
-        const SizedBox(width: 8),
-        const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'WRAP UP!',
-              style: TextStyle(
-                fontFamily: groupbuyFont,
-                color: GroupbuyColors.ink,
-                fontSize: 17,
-                height: 18 / 17,
-                letterSpacing: -0.65,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            Text(
-              'Eco Packaging Hub',
-              style: TextStyle(
-                fontFamily: groupbuyFont,
-                fontSize: 9,
-                height: 13 / 9,
-                fontWeight: FontWeight.w700,
-                color: GroupbuyColors.muted,
-              ),
-            ),
-          ],
-        ),
-      ],
-    ),
-    actions: [
-      if (!loaded)
-        const SizedBox.shrink()
-      else if (username == null)
-        FilledButton(
-          style: FilledButton.styleFrom(
-            minimumSize: const Size(0, 36),
-            padding: const EdgeInsets.symmetric(horizontal: 18),
-            textStyle: const TextStyle(
-              fontFamily: groupbuyFont,
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          onPressed: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const LoginPage()),
-          ),
-          child: const Text('Log In'),
-        )
-      else ...[
-        // Di HP sempit cukup avatar, supaya nama tidak menabrak logo.
-        if (showName && MediaQuery.sizeOf(context).width >= 360)
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 110),
-              child: Text(
-                username,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontFamily: groupbuyFont,
-                  color: Colors.black,
-                  fontSize: 12,
-                  letterSpacing: -0.48,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-          ),
-        CircleAvatar(
-          radius: 19,
-          backgroundColor: GroupbuyColors.ink,
-          foregroundColor: Colors.white,
-          child: Text(
-            username.isEmpty ? '?' : username[0].toUpperCase(),
-            style: const TextStyle(
-              fontFamily: groupbuyFont,
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ),
-      ],
-      const SizedBox(width: 20),
-    ],
-  );
-}
+}) => wrapUpAppBar(
+  context,
+  username: username,
+  showName: showName,
+  loaded: loaded,
+);
 
-/// Tab bar bawah sesuai Figma. Tab Patungan aktif, kecuali di Beranda.
+/// Tab bar bawah sesuai Figma. Mendelegasikan ke [WrapUpNavBar] bersama.
 class GroupbuyNavBar extends StatelessWidget {
   /// true di halaman daftar, supaya tab Patungan tidak memuat ulang halaman yang sama.
   final bool atList;
@@ -304,88 +209,11 @@ class GroupbuyNavBar extends StatelessWidget {
 
   const GroupbuyNavBar({super.key, this.atList = false, this.home = false});
 
-  void _open(BuildContext context, Widget page) => Navigator.pushAndRemoveUntil(
-    context,
-    MaterialPageRoute(builder: (_) => page),
-    (_) => false,
-  );
-
   @override
-  Widget build(BuildContext context) {
-    Widget item(String label, String icon, Widget? Function() page) {
-      final active = !home && label == 'Patungan';
-      final color = active ? GroupbuyColors.ink : GroupbuyColors.muted;
-      return Expanded(
-        child: InkWell(
-          onTap: () {
-            final target = page();
-            if (target != null) _open(context, target);
-          },
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 58,
-                height: 29,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: active ? const Color(0xFFE8F3B9) : null,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Image.asset(
-                  'assets/groupbuy/$icon.png',
-                  width: 21,
-                  height: 21,
-                  color: color,
-                ),
-              ),
-              const SizedBox(height: 3),
-              // Lima tab di HP sempit: label mengecil daripada terpotong.
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    color: color,
-                    fontSize: 10,
-                    height: 1.5,
-                    fontWeight: active ? FontWeight.w800 : FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return Material(
-      color: Colors.white,
-      shape: const Border(top: BorderSide(color: Color(0xFFECEFEC))),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 64,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
-            child: Row(
-              children: [
-                const MenuNavItem(),
-                item('Katalog', 'tab-katalog', () => const CatalogPage()),
-                item(
-                  'Patungan',
-                  'tab-patungan',
-                  () => atList ? null : const GroupbuyPage(),
-                ),
-                item('Supplier', 'tab-supplier', () => const SuppliersPage()),
-                item('Kebutuhan', 'tab-kebutuhan', () => const NeedsPage()),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => WrapUpNavBar(
+    activeTab: home ? WrapUpTab.home : WrapUpTab.groupbuy,
+    atList: atList,
+  );
 }
 
 class GroupbuyFooter extends StatelessWidget {
