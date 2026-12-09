@@ -1,10 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'catalog_page.dart';
-import 'groupbuy_page.dart';
-import 'login_page.dart';
-import 'needs_page.dart';
-import 'suppliers_page.dart';
+import '../widgets/wrapup_chrome.dart';
 
 /// Palet warna dan komponen visual modul Katalog Produk mengikuti desain Figma mobile.
 class CatalogColors {
@@ -220,219 +216,30 @@ class CatalogGlowCard extends StatelessWidget {
   }
 }
 
-/// AppBar Figma dengan logo (ketuk untuk membuka drawer) dan akun di kanan.
+/// AppBar bersama WrapUp: tombol menu di kiri atas, logo, dan akun di kanan.
 PreferredSizeWidget catalogAppBar(
   BuildContext context, {
   required String? username,
+  bool showName = true,
+  bool loaded = true,
   VoidCallback? onAfterLogin,
-}) {
-  return AppBar(
-    automaticallyImplyLeading: false,
-    toolbarHeight: 52,
-    titleSpacing: 20,
-    title: Builder(
-      builder: (ctx) => InkWell(
-        key: const ValueKey('catalog_brand'),
-        borderRadius: BorderRadius.circular(8),
-        onTap: () {
-          final scaffold = Scaffold.maybeOf(ctx);
-          if (scaffold?.hasDrawer ?? false) scaffold!.openDrawer();
-        },
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Image.asset('assets/branding/logo-mark.png', height: 28),
-            const SizedBox(width: 8),
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'WRAP UP!',
-                  style: TextStyle(
-                    fontFamily: catalogFont,
-                    color: CatalogColors.ink,
-                    fontSize: 17,
-                    height: 18 / 17,
-                    letterSpacing: -0.65,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                Text(
-                  'Eco Packaging Hub',
-                  style: TextStyle(
-                    fontFamily: catalogFont,
-                    fontSize: 9,
-                    height: 13 / 9,
-                    fontWeight: FontWeight.w700,
-                    color: CatalogColors.muted,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    ),
-    actions: [
-      if (username == null)
-        FilledButton(
-          style: FilledButton.styleFrom(
-            minimumSize: const Size(0, 36),
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-            textStyle: const TextStyle(
-              fontFamily: catalogFont,
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          onPressed: () async {
-            await Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const LoginPage()),
-            );
-            onAfterLogin?.call();
-          },
-          child: const Text('Log In'),
-        )
-      else
-        InkWell(
-          borderRadius: BorderRadius.circular(999),
-          onTap: () async {
-            await Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const LoginPage()),
-            );
-            onAfterLogin?.call();
-          },
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (MediaQuery.sizeOf(context).width >= 400)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 96),
-                    child: Text(
-                      username,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontFamily: catalogFont,
-                        color: Colors.black,
-                        fontSize: 12,
-                        letterSpacing: -0.48,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                ),
-              CircleAvatar(
-                radius: 18,
-                backgroundColor: CatalogColors.ink,
-                foregroundColor: Colors.white,
-                child: Text(
-                  username.isEmpty ? '?' : username[0].toUpperCase(),
-                  style: const TextStyle(
-                    fontFamily: catalogFont,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      const SizedBox(width: 20),
-    ],
-  );
-}
+}) => wrapUpAppBar(
+  context,
+  username: username,
+  showName: showName,
+  loaded: loaded,
+);
 
-/// Tab bar bawah sesuai Figma dengan tab Katalog aktif.
+/// Tab bar bawah bersama sesuai Figma dengan tab Katalog aktif.
 class CatalogNavBar extends StatelessWidget {
   /// true di halaman daftar katalog, supaya tab Katalog tidak reload halaman yang sama.
   final bool atList;
 
   const CatalogNavBar({super.key, this.atList = false});
 
-  void _open(BuildContext context, Widget page) => Navigator.pushAndRemoveUntil(
-    context,
-    MaterialPageRoute(builder: (_) => page),
-    (_) => false,
-  );
-
   @override
-  Widget build(BuildContext context) {
-    Widget item(String label, String icon, Widget? Function() page) {
-      final active = label == 'Katalog';
-      final color = active ? CatalogColors.ink : CatalogColors.muted;
-      return Expanded(
-        child: InkWell(
-          onTap: () {
-            final target = page();
-            if (target != null) _open(context, target);
-          },
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 58,
-                height: 29,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: active ? CatalogColors.navActiveBg : null,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Image.asset(
-                  'assets/groupbuy/$icon.png',
-                  width: 21,
-                  height: 21,
-                  color: color,
-                ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: catalogFont,
-                  color: color,
-                  fontSize: 10,
-                  height: 1.5,
-                  fontWeight: active ? FontWeight.w800 : FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return Material(
-      color: Colors.white,
-      shape: const Border(top: BorderSide(color: Color(0xFFECEFEC))),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 64,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 4, 10, 0),
-            child: Row(
-              children: [
-                item(
-                  'Katalog',
-                  'tab-katalog',
-                  () => atList ? null : const CatalogPage(),
-                ),
-                item('Patungan', 'tab-patungan', () => const GroupbuyPage()),
-                item('Supplier', 'tab-supplier', () => const SuppliersPage()),
-                item('Kebutuhan', 'tab-kebutuhan', () => const NeedsPage()),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      WrapUpNavBar(activeTab: WrapUpTab.catalog, atList: atList);
 }
 
 /// Baris kembali ("‹ Semua Produk") di halaman detail dan form.
