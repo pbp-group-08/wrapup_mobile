@@ -199,6 +199,8 @@ void main() {
       expect(find.text('Tambah Produk'), findsOneWidget);
       expect(find.text('Produk Anda'), findsOneWidget);
       expect(find.byIcon(Icons.verified_user), findsWidgets);
+      expect(find.byKey(const Key('wrapup-menu-button')), findsOneWidget);
+      expect(find.text('Patungan'), findsNothing);
 
       await tester.drag(find.byType(ListView), const Offset(0, -420));
       await tester.pumpAndSettle();
@@ -206,6 +208,10 @@ void main() {
 
       final list = tester.widget<ListView>(find.byType(ListView));
       expect((list.padding as EdgeInsets).bottom, greaterThanOrEqualTo(80));
+
+      await tester.tap(find.byKey(const Key('wrapup-menu-button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('wrapup-menu-panel')), findsOneWidget);
     });
 
     testWidgets('CatalogPage aman tanpa overflow di layar kecil (360x640) dengan teks panjang', (tester) async {
@@ -266,6 +272,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Tambah Produk'), findsNothing);
+      expect(find.text('Patungan'), findsOneWidget);
     });
 
     testWidgets('ProductDetailPage menampilkan Ubah & Hapus hanya untuk supplier pemilik dan bisa menghapus produk', (tester) async {
