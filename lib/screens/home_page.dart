@@ -4,6 +4,7 @@ import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
 import '../widgets/app_drawer.dart';
+import '../widgets/wrapup_chrome.dart';
 import 'catalog_page.dart';
 import 'groupbuy_page.dart';
 import 'groupbuy_style.dart';
@@ -32,6 +33,7 @@ class HomePage extends StatelessWidget {
     final username = request.loggedIn
         ? request.jsonData['username']?.toString() ?? ''
         : null;
+    final isSupplier = isSupplierSession(request);
     final theme = groupbuyTheme(context);
 
     return Theme(
@@ -62,8 +64,8 @@ class HomePage extends StatelessWidget {
           child: Scaffold(
             backgroundColor: Colors.transparent,
             drawer: const AppDrawer(),
-            appBar: groupbuyAppBar(context, username: username, showName: true),
-            bottomNavigationBar: const GroupbuyNavBar(home: true),
+            appBar: wrapUpAppBar(context, username: username, showName: true),
+            bottomNavigationBar: const WrapUpNavBar(activeTab: WrapUpTab.home),
             body: SingleChildScrollView(
               padding: const EdgeInsets.only(top: 10, bottom: 20),
               child: Column(
@@ -124,10 +126,16 @@ class HomePage extends StatelessWidget {
                           context,
                           username == null
                               ? const LoginPage()
+                              : isSupplier
+                              ? const SuppliersPage()
                               : const GroupbuyPage(),
                         ),
                         child: Text(
-                          username == null ? 'Login' : 'Lihat Patungan',
+                          username == null
+                              ? 'Login'
+                              : isSupplier
+                              ? 'Lihat Supplier'
+                              : 'Lihat Patungan',
                         ),
                       ),
                     ],
@@ -142,7 +150,7 @@ class HomePage extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  const _Modules(),
+                  _Modules(hideGroupbuy: isSupplier),
                 ],
               ),
             ),
@@ -314,7 +322,9 @@ class _Slide extends StatelessWidget {
 }
 
 class _Modules extends StatelessWidget {
-  const _Modules();
+  final bool hideGroupbuy;
+
+  const _Modules({this.hideGroupbuy = false});
 
   @override
   Widget build(BuildContext context) {
@@ -384,12 +394,13 @@ class _Modules extends StatelessWidget {
             'tab-katalog',
             const CatalogPage(),
           ),
-          card(
-            'Patungan Beli',
-            'Gabung UMKM lain buat capai minimum order.',
-            'tab-patungan',
-            const GroupbuyPage(),
-          ),
+          if (!hideGroupbuy)
+            card(
+              'Patungan Beli',
+              'Gabung UMKM lain buat capai minimum order.',
+              'tab-patungan',
+              const GroupbuyPage(),
+            ),
           card(
             'Supplier',
             'Lihat profil dan status verifikasi pemasok.',

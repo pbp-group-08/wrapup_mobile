@@ -6,6 +6,8 @@ import '../models/campaign.dart';
 import '../services/groupbuy_api.dart';
 import '../widgets/wrapup_sheets.dart';
 import '../widgets/app_drawer.dart';
+import '../widgets/wrapup_chrome.dart';
+import 'catalog_page.dart';
 import 'groupbuy_filter_sheet.dart';
 import 'groupbuy_detail_page.dart';
 import 'groupbuy_form_page.dart';
@@ -113,6 +115,10 @@ class _GroupbuyPageState extends State<GroupbuyPage> {
 
   @override
   Widget build(BuildContext context) {
+    final isSupplier =
+        isSupplierSession(context.read<CookieRequest>()) ||
+        (_user != null && _user!.role.toUpperCase() == 'SUPPLIER');
+
     return Theme(
       data: groupbuyTheme(context),
       child: Builder(
@@ -130,7 +136,58 @@ class _GroupbuyPageState extends State<GroupbuyPage> {
           floatingActionButton: (_user?.isUmkm ?? false)
               ? _CreateButton(onTap: _openCreate)
               : const SizedBox.shrink(),
-          body: FutureBuilder<List<Campaign>>(
+          body: isSupplier
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: GlowCard(
+                      radius: 24,
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.storefront_outlined,
+                            size: 40,
+                            color: GroupbuyColors.ink,
+                          ),
+                          const SizedBox(height: 12),
+                          const Text(
+                            'Patungan Beli khusus akun UMKM',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: GroupbuyColors.ink,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          const Text(
+                            'Akun Supplier dapat mengelola produk di Katalog dan memantau permintaan di Papan Kebutuhan.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: GroupbuyColors.muted,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          FilledButton(
+                            onPressed: () => Navigator.pushAndRemoveUntil(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const CatalogPage(),
+                              ),
+                              (_) => false,
+                            ),
+                            child: const Text('Buka Katalog Produk'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                )
+              : FutureBuilder<List<Campaign>>(
             future: _campaigns,
             builder: (context, snapshot) {
               final loading = snapshot.connectionState != ConnectionState.done;

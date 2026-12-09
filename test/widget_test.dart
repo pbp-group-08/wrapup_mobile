@@ -37,7 +37,7 @@ void main() {
       expect(find.text(label), findsOneWidget, reason: label);
     }
 
-    await tester.tap(find.text('Menu'));
+    await tester.tap(find.byKey(const Key('wrapup-menu-button')));
     await tester.pumpAndSettle();
     for (final title in [
       'Patungan Beli',
@@ -47,7 +47,10 @@ void main() {
       'Masuk / Daftar',
     ]) {
       expect(
-        find.descendant(of: find.byType(Drawer), matching: find.text(title)),
+        find.descendant(
+          of: find.byKey(const Key('wrapup-menu-panel')),
+          matching: find.text(title),
+        ),
         findsOneWidget,
         reason: title,
       );
