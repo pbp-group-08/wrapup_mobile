@@ -80,10 +80,18 @@ class _SupplierDetailPageState extends State<SupplierDetailPage> {
           _isLoading = false;
         });
       } else {
+        final err = (response is Map && response['error'] != null)
+            ? response['error'].toString()
+            : 'Profil supplier tidak ditemukan.';
+        final isNotFound = err.toLowerCase().contains('tidak ditemukan') ||
+            err.toLowerCase().contains('not found');
+        if (isNotFound && _supplier != null && Navigator.canPop(context)) {
+          Navigator.pop(context, true);
+          return;
+        }
         setState(() {
-          _errorMessage = (response is Map && response['error'] != null)
-              ? response['error'].toString()
-              : 'Profil supplier tidak ditemukan.';
+          if (isNotFound) _supplier = null;
+          _errorMessage = err;
           _isLoading = false;
         });
       }
@@ -97,13 +105,18 @@ class _SupplierDetailPageState extends State<SupplierDetailPage> {
   }
 
   Future<void> _openEditProfile(Supplier supplier) async {
-    final updated = await Navigator.push<bool>(
+    final result = await Navigator.push<Object?>(
       context,
       MaterialPageRoute(
         builder: (_) => SupplierProfilePage(initialProfile: supplier),
       ),
     );
-    if (updated == true && mounted) {
+    if (!mounted) return;
+    if (result == 'deleted') {
+      Navigator.pop(context, true);
+      return;
+    }
+    if (result == true) {
       _hasChanges = true;
       await _fetchSupplierDetail();
     }

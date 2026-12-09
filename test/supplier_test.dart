@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 import 'package:wrapup_mobile/models/supplier.dart';
+import 'package:wrapup_mobile/screens/home_page.dart';
 import 'package:wrapup_mobile/screens/login_page.dart';
 import 'package:wrapup_mobile/screens/reviews_page.dart';
 import 'package:wrapup_mobile/screens/supplier_detail_page.dart';
@@ -45,6 +46,26 @@ class FakeSupplierRequest extends CookieRequest {
     posted.add(Uri.parse(url).path);
     final decoded = jsonDecode(data as String) as Map<String, dynamic>;
     return _reply(url, decoded);
+  }
+
+  @override
+  Future<dynamic> login(String url, dynamic data) async {
+    final body = data is Map ? Map<String, dynamic>.from(data) : null;
+    posted.add(Uri.parse(url).path);
+    final response = _reply(url, body);
+    if (response is Map && response['status'] == true) {
+      loggedIn = true;
+      jsonData = Map<String, dynamic>.from(response);
+    }
+    return response;
+  }
+
+  @override
+  Future<dynamic> logout(String url) async {
+    posted.add(Uri.parse(url).path);
+    loggedIn = false;
+    jsonData = {};
+    return {'status': true};
   }
 }
 
@@ -454,6 +475,204 @@ void main() {
 
         expect(find.text('SUPPLIER_NAMA_SANGAT_PANJANG'), findsNothing);
         expect(find.text('S'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'LoginPage membersihkan back stack setelah login',
+      (tester) async {
+        final loginReq = FakeSupplierRequest({
+          '/auth/api/login/': (_) => {
+                'status': true,
+                'username': 'kraft_nusantara',
+                'role': 'SUPPLIER',
+              },
+        });
+
+        await tester.pumpWidget(
+          _wrap(
+            loginReq,
+            Scaffold(
+              body: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const LoginPage()),
+                  ),
+                  child: const Text('Halaman Lama'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Halaman Lama'));
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.byKey(const ValueKey('auth_username')),
+          'kraft_nusantara',
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('auth_password')),
+          'rahasia123',
+        );
+        final loginBtn = find.widgetWithText(FilledButton, 'Masuk');
+        await tester.ensureVisible(loginBtn);
+        await tester.tap(loginBtn);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(HomePage), findsOneWidget);
+        expect(find.text('Halaman Lama'), findsNothing);
+        expect(
+          Navigator.canPop(tester.element(find.byType(HomePage))),
+          isFalse,
+        );
+      },
+    );
+
+    testWidgets(
+      'LoginPage membersihkan back stack setelah logout',
+      (tester) async {
+        final logoutReq = FakeSupplierRequest(
+          {},
+          isLoggedIn: true,
+          userData: {
+            'id': 12,
+            'username': 'kraft_nusantara',
+            'role': 'SUPPLIER',
+          },
+        );
+
+        await tester.pumpWidget(
+          _wrap(
+            logoutReq,
+            Scaffold(
+              body: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const LoginPage()),
+                  ),
+                  child: const Text('Halaman Lama'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Halaman Lama'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Keluar'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(HomePage), findsOneWidget);
+        expect(find.text('Halaman Lama'), findsNothing);
+        expect(logoutReq.loggedIn, isFalse);
+        expect(
+          Navigator.canPop(tester.element(find.byType(HomePage))),
+          isFalse,
+        );
+      },
+    );
+
+    testWidgets(
+      'hapus profil dari Detail -> Ubah Profil menutup halaman detail dengan hasil true',
+      (tester) async {
+        final supplier = Supplier.fromJson(sampleSupplierJson);
+        final request = FakeSupplierRequest(
+          {
+            '/suppliers/api/3/': (_) => sampleSupplierJson,
+            '/suppliers/api/3/delete/': (_) => {'status': true},
+          },
+          isLoggedIn: true,
+          userData: {
+            'id': 12,
+            'username': 'kraft_nusantara',
+            'role': 'SUPPLIER',
+          },
+        );
+        Object? detailResult;
+
+        await tester.pumpWidget(
+          _wrap(
+            request,
+            Scaffold(
+              body: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () async {
+                    detailResult = await Navigator.push<Object?>(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => SupplierDetailPage(
+                          supplierId: supplier.id,
+                          initialSupplier: supplier,
+                        ),
+                      ),
+                    );
+                  },
+                  child: const Text('Buka Detail'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Buka Detail'));
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.text('Ubah Profil'));
+        await tester.tap(find.text('Ubah Profil'));
+        await tester.pumpAndSettle();
+
+        await tester.drag(find.byType(ListView), const Offset(0, -500));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Hapus Profil'));
+        await tester.tap(find.text('Hapus Profil'));
+        await tester.pumpAndSettle();
+
+        // konfirmasi penghapusan pada bottom sheet
+        await tester.tap(find.text('Hapus Profil').last);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(SupplierDetailPage), findsNothing);
+        expect(detailResult, isTrue);
+      },
+    );
+
+    testWidgets(
+      'SupplierProfilePage dengan initialProfile tidak menimpa ketikan pengguna',
+      (tester) async {
+        final supplier = Supplier.fromJson(sampleSupplierJson);
+        final request = FakeSupplierRequest(
+          {
+            '/suppliers/api/profile/': (_) => {
+                  ...sampleSupplierJson,
+                  'business_name': 'Nama Lama Server',
+                },
+          },
+          isLoggedIn: true,
+          userData: {
+            'id': 12,
+            'username': 'kraft_nusantara',
+            'role': 'SUPPLIER',
+          },
+        );
+
+        await tester.pumpWidget(
+          _wrap(request, SupplierProfilePage(initialProfile: supplier)),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.byKey(const ValueKey('field_business_name')),
+          'Nama Baru Pengguna',
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Nama Baru Pengguna'), findsOneWidget);
+        expect(request.fetched, isNot(contains('/suppliers/api/profile/')));
       },
     );
   });
