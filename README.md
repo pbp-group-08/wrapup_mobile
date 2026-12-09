@@ -227,7 +227,7 @@ Data aplikasi tidak disimpan di aplikasi mobile. Seluruh data berada di database
 ## Tautan APK
 
 - **GitHub Release (rilis terbaru):** https://github.com/pbp-group-08/wrapup_mobile/releases/latest
-- **Bitrise (halaman instal):** https://app.bitrise.io/app/907d7a86-3ad2-4945-9597-200239873083/installable-artifacts/24303910ab2ed68a/public-install-page/e3a628c4884ad20b81b949d1fb7d21cf
+- **Bitrise (halaman instal):** https://app.bitrise.io/app/907d7a86-3ad2-4945-9597-200239873083/installable-artifacts/4f57332e95a214c8/public-install-page/0a409347faf6b09077600a06baa64ddc
 
 ---
 
