@@ -479,7 +479,7 @@ void main() {
     );
 
     testWidgets(
-      'LoginPage membersihkan back stack setelah login dan logout',
+      'LoginPage membersihkan back stack setelah login',
       (tester) async {
         final loginReq = FakeSupplierRequest({
           '/auth/api/login/': (_) => {
@@ -528,8 +528,12 @@ void main() {
           Navigator.canPop(tester.element(find.byType(HomePage))),
           isFalse,
         );
+      },
+    );
 
-        // uji logout juga membersihkan seluruh riwayat halaman
+    testWidgets(
+      'LoginPage membersihkan back stack setelah logout',
+      (tester) async {
         final logoutReq = FakeSupplierRequest(
           {},
           isLoggedIn: true,
