@@ -30,6 +30,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
   late Future<List<Review>> _reviewsFuture;
   final TextEditingController _searchController = TextEditingController();
   List<SupplierOption> _suppliers = [];
+  Set<int> _myReviewedSupplierIds = {};
 
   int? _selectedSupplierId; // null = Semua Pemasok
   int? _selectedRatingFilter; // null = Semua bintang
@@ -42,6 +43,9 @@ class _ReviewsPageState extends State<ReviewsPage> {
     _selectedSupplierId = widget.initialSupplierId;
     _reviewsFuture = _fetchReviews();
     _fetchSuppliers();
+    if (widget.initialSupplierId != null) {
+      _syncAllMyReviewedSuppliers();
+    }
   }
 
   @override
@@ -98,10 +102,12 @@ class _ReviewsPageState extends State<ReviewsPage> {
 
   Future<List<Review>> _fetchReviews() async {
     final request = context.read<CookieRequest>();
+    final isUmkm = request.loggedIn &&
+        request.jsonData['role']?.toString().toUpperCase() == 'UMKM';
     final q = _searchController.text.trim();
     final params = <String>[
       if (_selectedSupplierId != null) 'supplier_id=$_selectedSupplierId',
-      if (_onlyMine) 'mine=1',
+      if (_onlyMine && isUmkm) 'mine=1',
       if (q.isNotEmpty) 'q=${Uri.encodeComponent(q)}',
     ];
     final query = params.isEmpty ? '' : '?${params.join('&')}';
@@ -111,7 +117,58 @@ class _ReviewsPageState extends State<ReviewsPage> {
     }
     final results =
         (response['results'] as List? ?? []).cast<Map<String, dynamic>>();
-    return results.map(Review.fromJson).toList();
+    final list = results.map(Review.fromJson).toList();
+
+    // Sinkronkan daftar supplier yang sudah diulas hanya saat tidak sedang mencari (tanpa q).
+    if (!request.loggedIn) {
+      _myReviewedSupplierIds = {};
+    } else if (q.isEmpty) {
+      final userData = request.jsonData;
+      final ownedIds = list
+          .where((r) => r.isOwnedBy(userData))
+          .map((r) => r.supplierId)
+          .toSet();
+      if (_selectedSupplierId == null && !_onlyMine) {
+        _myReviewedSupplierIds = ownedIds;
+      } else if (_selectedSupplierId != null) {
+        final next = {..._myReviewedSupplierIds};
+        if (ownedIds.contains(_selectedSupplierId)) {
+          next.add(_selectedSupplierId!);
+        } else {
+          next.remove(_selectedSupplierId);
+        }
+        _myReviewedSupplierIds = next;
+      } else {
+        _myReviewedSupplierIds = {..._myReviewedSupplierIds, ...ownedIds};
+      }
+    }
+
+    return list;
+  }
+
+  /// Ambil seluruh supplier yang pernah diulas akun ini (tanpa filter pencarian q).
+  Future<void> _syncAllMyReviewedSuppliers() async {
+    try {
+      final request = context.read<CookieRequest>();
+      if (!request.loggedIn) return;
+      final userData = request.jsonData;
+      final response = await request.get(apiUrl('/reviews/api/?mine=1'));
+      if (response is Map && response['results'] is List) {
+        final ids = (response['results'] as List)
+            .cast<Map<String, dynamic>>()
+            .map(Review.fromJson)
+            .where((r) => r.isOwnedBy(userData))
+            .map((r) => r.supplierId)
+            .toSet();
+        if (mounted) {
+          setState(() {
+            _myReviewedSupplierIds = ids;
+          });
+        }
+      }
+    } catch (_) {
+      // Abaikan jika gagal; tetap memakai data dari fetch utama.
+    }
   }
 
   Future<void> _fetchSuppliers() async {
@@ -150,7 +207,13 @@ class _ReviewsPageState extends State<ReviewsPage> {
       MaterialPageRoute(builder: (_) => const LoginPage()),
     );
     if (mounted) {
-      setState(() {});
+      final request = context.read<CookieRequest>();
+      final isUmkm = request.loggedIn &&
+          request.jsonData['role']?.toString().toUpperCase() == 'UMKM';
+      setState(() {
+        if (!isUmkm) _onlyMine = false;
+      });
+      _syncAllMyReviewedSuppliers();
       _refresh();
     }
   }
@@ -210,6 +273,15 @@ class _ReviewsPageState extends State<ReviewsPage> {
       await _goToLogin();
       return;
     }
+    final isUmkm =
+        request.jsonData['role']?.toString().toUpperCase() == 'UMKM';
+    if (existing == null && !isUmkm) {
+      _showSnackBar(
+        'Hanya akun UMKM yang dapat menulis ulasan pemasok.',
+        isError: true,
+      );
+      return;
+    }
 
     if (existing == null && _suppliers.isEmpty) {
       await _fetchSuppliers();
@@ -237,7 +309,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
       return;
     }
 
-    final saved = await showModalBottomSheet<bool>(
+    final savedSupplierId = await showModalBottomSheet<int>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.white,
@@ -254,7 +326,12 @@ class _ReviewsPageState extends State<ReviewsPage> {
         ),
       ),
     );
-    if (saved == true) {
+    if (savedSupplierId != null) {
+      if (existing == null && mounted) {
+        setState(() {
+          _myReviewedSupplierIds = {..._myReviewedSupplierIds, savedSupplierId};
+        });
+      }
       _showSnackBar(
         existing == null
             ? 'Ulasan berhasil ditambahkan!'
@@ -282,6 +359,12 @@ class _ReviewsPageState extends State<ReviewsPage> {
         jsonEncode({}),
       );
       if (response is Map && response['deleted'] != null) {
+        if (mounted) {
+          setState(() {
+            _myReviewedSupplierIds = {..._myReviewedSupplierIds}
+              ..remove(review.supplierId);
+          });
+        }
         _showSnackBar('Ulasan berhasil dihapus.', isError: false);
         _refresh();
       } else {
@@ -302,6 +385,8 @@ class _ReviewsPageState extends State<ReviewsPage> {
     final isLoggedIn = request.loggedIn;
     final userData = isLoggedIn ? request.jsonData : const <String, dynamic>{};
     final username = isLoggedIn ? userData['username']?.toString() : null;
+    final isUmkm =
+        isLoggedIn && userData['role']?.toString().toUpperCase() == 'UMKM';
 
     return Theme(
       data: reviewsTheme(context),
@@ -344,10 +429,12 @@ class _ReviewsPageState extends State<ReviewsPage> {
                       .toList();
 
               final reviewedIds = isLoggedIn
-                  ? all
-                      .where((r) => r.isOwnedBy(userData))
-                      .map((r) => r.supplierId)
-                      .toSet()
+                  ? {
+                      ..._myReviewedSupplierIds,
+                      ...all
+                          .where((r) => r.isOwnedBy(userData))
+                          .map((r) => r.supplierId),
+                    }
                   : const <int>{};
               final alreadyReviewedSelected = _selectedSupplierId != null &&
                   reviewedIds.contains(_selectedSupplierId);
@@ -379,11 +466,12 @@ class _ReviewsPageState extends State<ReviewsPage> {
                     const SizedBox(height: 14),
                     _buildActionSection(
                       isLoggedIn: isLoggedIn,
+                      isUmkm: isUmkm,
                       hasReviewed: hasReviewed,
                       reviewedIds: reviewedIds,
                     ),
                     const SizedBox(height: 14),
-                    _buildFilterChips(isLoggedIn),
+                    _buildFilterChips(isUmkm),
                     if (_showSearch) ...[
                       const SizedBox(height: 12),
                       _buildSearchField(),
@@ -532,6 +620,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
   /// Banner status & tombol utama sesuai 2 frame Figma (sebelum login & setelah login).
   Widget _buildActionSection({
     required bool isLoggedIn,
+    required bool isUmkm,
     required bool hasReviewed,
     required Set<int> reviewedIds,
   }) {
@@ -565,6 +654,26 @@ class _ReviewsPageState extends State<ReviewsPage> {
       );
     }
 
+    if (!isUmkm) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        decoration: BoxDecoration(
+          color: ReviewColors.infoBg,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: const Text(
+          'Hanya akun UMKM yang dapat menulis ulasan pemasok.',
+          style: TextStyle(
+            fontFamily: reviewsFont,
+            color: ReviewColors.infoText,
+            fontSize: 11.5,
+            height: 1.35,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      );
+    }
+
     if (hasReviewed) {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
@@ -591,7 +700,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
     );
   }
 
-  Widget _buildFilterChips(bool isLoggedIn) {
+  Widget _buildFilterChips(bool isUmkm) {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
@@ -600,7 +709,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
             padding: const EdgeInsets.only(right: 8),
             child: ReviewsChip(
               label: 'Semua',
-              selected: _selectedRatingFilter == null && !_onlyMine,
+              selected: _selectedRatingFilter == null && !(_onlyMine && isUmkm),
               onTap: () {
                 final hadMine = _onlyMine;
                 setState(() {
@@ -625,7 +734,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
                 },
               ),
             ),
-          if (isLoggedIn)
+          if (isUmkm)
             ReviewsChip(
               label: 'Ulasan Saya',
               selected: _onlyMine,
@@ -1015,7 +1124,7 @@ class _ReviewFormSheetState extends State<_ReviewFormSheet> {
 
       if (!mounted) return;
       if (response is Map && response['id'] != null) {
-        Navigator.pop(context, true);
+        Navigator.pop(context, _supplierId ?? widget.existing?.supplierId ?? 0);
       } else {
         final message = _ReviewsPageState.extractErrorMessage(response);
         setState(() {
@@ -1073,7 +1182,7 @@ class _ReviewFormSheetState extends State<_ReviewFormSheet> {
                   ),
                   IconButton(
                     icon: const Icon(Icons.close, size: 20),
-                    onPressed: () => Navigator.pop(context, false),
+                    onPressed: () => Navigator.pop(context),
                   ),
                 ],
               ),
