@@ -233,9 +233,9 @@ Data aplikasi tidak disimpan di aplikasi mobile. Seluruh data berada di database
 
 ## Video Promosi
 
-[![Tonton video promosi WrapUp](https://img.youtube.com/vi/y0Y2cl5jrfE/maxresdefault.jpg)](https://youtu.be/y0Y2cl5jrfE)
+[![Tonton video promosi WrapUp](https://img.youtube.com/vi/G2aoJKiBylg/maxresdefault.jpg)](https://youtu.be/G2aoJKiBylg)
 
-[WrapUp! PBP C08 (YouTube)](https://youtu.be/y0Y2cl5jrfE)
+[WrapUp! PBP C08 (YouTube)](https://youtu.be/G2aoJKiBylg)
 
 ---
 
