@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../config.dart';
 import '../models/supplier.dart';
 import '../widgets/app_drawer.dart';
+import '../widgets/wrapup_sheets.dart';
 import 'reviews_page.dart';
 import 'supplier_detail_page.dart';
 import 'supplier_profile_page.dart';
@@ -266,10 +267,7 @@ class _SuppliersPageState extends State<SuppliersPage> {
                       ),
                     ),
                     if (loading)
-                      const Padding(
-                        padding: EdgeInsets.all(32),
-                        child: Center(child: CircularProgressIndicator()),
-                      )
+                      const SkeletonCards()
                     else if (snapshot.hasError)
                       _StatusMessage(
                         icon: Icons.cloud_off,

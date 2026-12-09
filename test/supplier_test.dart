@@ -346,6 +346,108 @@ void main() {
         expect(find.text('Email'), findsOneWidget);
         expect(find.text('Peran *'), findsOneWidget);
         expect(find.text('Ulangi Password *'), findsOneWidget);
+
+        // buka picker peran dari wrapup_sheets dan pilih supplier
+        await tester.tap(find.byKey(const ValueKey('auth_role')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Pilih Peran'), findsOneWidget);
+        await tester.tap(find.text('Supplier'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('auth_role')),
+            matching: find.text('Supplier'),
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'tab Menu membuka drawer di daftar, detail, dan profil supplier',
+      (tester) async {
+        final supplier = Supplier.fromJson(sampleSupplierJson);
+        final request = FakeSupplierRequest(
+          {
+            '/suppliers/api/': (_) => {
+                  'results': [sampleSupplierJson],
+                },
+            '/suppliers/api/3/': (_) => sampleSupplierJson,
+            '/suppliers/api/profile/': (_) => sampleSupplierJson,
+          },
+          isLoggedIn: true,
+          userData: {
+            'id': 12,
+            'username': 'kraft_nusantara',
+            'role': 'SUPPLIER',
+          },
+        );
+
+        await tester.pumpWidget(_wrap(request, const SuppliersPage()));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Menu'));
+        await tester.pumpAndSettle();
+        expect(find.byType(Drawer), findsOneWidget);
+        Navigator.of(tester.element(find.byType(Drawer))).pop();
+        await tester.pumpAndSettle();
+
+        await tester.pumpWidget(
+          _wrap(
+            request,
+            SupplierDetailPage(
+              supplierId: supplier.id,
+              initialSupplier: supplier,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Menu'));
+        await tester.pumpAndSettle();
+        expect(find.byType(Drawer), findsOneWidget);
+        Navigator.of(tester.element(find.byType(Drawer))).pop();
+        await tester.pumpAndSettle();
+
+        await tester.pumpWidget(
+          _wrap(
+            request,
+            SupplierProfilePage(initialProfile: supplier),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Menu'));
+        await tester.pumpAndSettle();
+        expect(find.byType(Drawer), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'header menyembunyikan username panjang pada layar sempit 320px tanpa overflow',
+      (tester) async {
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final request = FakeSupplierRequest(
+          {
+            '/suppliers/api/': (_) => {
+                  'results': [sampleSupplierJson],
+                },
+          },
+          isLoggedIn: true,
+          userData: {
+            'id': 12,
+            'username': 'SUPPLIER_NAMA_SANGAT_PANJANG',
+            'role': 'SUPPLIER',
+          },
+        );
+
+        await tester.pumpWidget(_wrap(request, const SuppliersPage()));
+        await tester.pumpAndSettle();
+
+        expect(find.text('SUPPLIER_NAMA_SANGAT_PANJANG'), findsNothing);
+        expect(find.text('S'), findsOneWidget);
       },
     );
   });

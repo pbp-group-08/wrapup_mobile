@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/menu_nav_item.dart';
 import 'catalog_page.dart';
 import 'groupbuy_page.dart';
 import 'login_page.dart';
@@ -203,7 +204,7 @@ class SupplierGlowCard extends StatelessWidget {
   }
 }
 
-/// appbar figma dengan logo (ketuk untuk membuka drawer) dan status akun di kanan.
+/// appbar figma dengan logo dan status akun di kanan.
 PreferredSizeWidget suppliersAppBar(
   BuildContext context, {
   required String? username,
@@ -214,48 +215,38 @@ PreferredSizeWidget suppliersAppBar(
     automaticallyImplyLeading: false,
     toolbarHeight: 52,
     titleSpacing: 20,
-    title: Builder(
-      builder: (ctx) => InkWell(
-        key: const ValueKey('suppliers_brand'),
-        borderRadius: BorderRadius.circular(8),
-        onTap: () {
-          final scaffold = Scaffold.maybeOf(ctx);
-          if (scaffold?.hasDrawer ?? false) scaffold!.openDrawer();
-        },
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
+    title: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Image.asset('assets/branding/logo-mark.png', height: 28),
+        const SizedBox(width: 8),
+        const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Image.asset('assets/branding/logo-mark.png', height: 28),
-            const SizedBox(width: 8),
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'WRAP UP!',
-                  style: TextStyle(
-                    fontFamily: suppliersFont,
-                    color: SupplierColors.ink,
-                    fontSize: 17,
-                    height: 18 / 17,
-                    letterSpacing: -0.65,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                Text(
-                  'Eco Packaging Hub',
-                  style: TextStyle(
-                    fontFamily: suppliersFont,
-                    fontSize: 9,
-                    height: 13 / 9,
-                    fontWeight: FontWeight.w700,
-                    color: SupplierColors.navMuted,
-                  ),
-                ),
-              ],
+            Text(
+              'WRAP UP!',
+              style: TextStyle(
+                fontFamily: suppliersFont,
+                color: SupplierColors.ink,
+                fontSize: 17,
+                height: 18 / 17,
+                letterSpacing: -0.65,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            Text(
+              'Eco Packaging Hub',
+              style: TextStyle(
+                fontFamily: suppliersFont,
+                fontSize: 9,
+                height: 13 / 9,
+                fontWeight: FontWeight.w700,
+                color: SupplierColors.navMuted,
+              ),
             ),
           ],
         ),
-      ),
+      ],
     ),
     actions: [
       if (username == null) ...[
@@ -295,23 +286,25 @@ PreferredSizeWidget suppliersAppBar(
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 115),
-                  child: Text(
-                    username,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontFamily: suppliersFont,
-                      color: Colors.black,
-                      fontSize: 12,
-                      letterSpacing: -0.48,
-                      fontWeight: FontWeight.w800,
+              // sembunyikan username di layar sempit (< 360px) agar header tidak overflow
+              if (MediaQuery.sizeOf(context).width >= 360)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 115),
+                    child: Text(
+                      username,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: suppliersFont,
+                        color: Colors.black,
+                        fontSize: 12,
+                        letterSpacing: -0.48,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
                 ),
-              ),
               CircleAvatar(
                 radius: 19,
                 backgroundColor: SupplierColors.ink,
@@ -333,7 +326,7 @@ PreferredSizeWidget suppliersAppBar(
   );
 }
 
-/// bilah navigasi bawah 4 tab sesuai desain figma.
+/// bilah navigasi bawah 5 tab (menu + 4 modul) sesuai desain figma.
 class SupplierNavBar extends StatelessWidget {
   final bool atList;
 
@@ -375,14 +368,17 @@ class SupplierNavBar extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 3),
-              Text(
-                label,
-                style: TextStyle(
-                  fontFamily: suppliersFont,
-                  color: color,
-                  fontSize: 10,
-                  height: 1.5,
-                  fontWeight: active ? FontWeight.w800 : FontWeight.w700,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontFamily: suppliersFont,
+                    color: color,
+                    fontSize: 10,
+                    height: 1.5,
+                    fontWeight: active ? FontWeight.w800 : FontWeight.w700,
+                  ),
                 ),
               ),
             ],
@@ -399,9 +395,10 @@ class SupplierNavBar extends StatelessWidget {
         child: SizedBox(
           height: 64,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 4, 10, 0),
+            padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
             child: Row(
               children: [
+                const MenuNavItem(),
                 item('Katalog', 'tab-katalog', () => const CatalogPage()),
                 item('Patungan', 'tab-patungan', () => const GroupbuyPage()),
                 item(
