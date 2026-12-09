@@ -1,11 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../widgets/menu_nav_item.dart';
-import 'catalog_page.dart';
-import 'groupbuy_page.dart';
-import 'login_page.dart';
-import 'needs_page.dart';
-import 'suppliers_page.dart';
+import '../widgets/wrapup_chrome.dart';
 
 class ReviewColors {
   static const ink = Color(0xFF262626);
@@ -134,114 +129,19 @@ class ReviewsGlowCard extends StatelessWidget {
   }
 }
 
-/// AppBar Figma: logo WRAP UP! + tombol Login / profil user di kanan
+/// AppBar bersama WrapUp untuk modul Ulasan & Rating.
 PreferredSizeWidget reviewsAppBar(
   BuildContext context, {
   required String? username,
-  required VoidCallback onAfterLogin,
-}) {
-  return AppBar(
-    automaticallyImplyLeading: false,
-    toolbarHeight: 54,
-    titleSpacing: 20,
-    title: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Image.asset('assets/branding/logo-mark.png', height: 29),
-        const SizedBox(width: 8),
-        const Flexible(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'WRAP UP!',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: reviewsFont,
-                  color: ReviewColors.ink,
-                  fontSize: 17,
-                  height: 18 / 17,
-                  letterSpacing: -0.65,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              Text(
-                'Eco Packaging Hub',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: reviewsFont,
-                  fontSize: 9,
-                  height: 13 / 9,
-                  fontWeight: FontWeight.w700,
-                  color: ReviewColors.muted,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    ),
-    actions: [
-      if (username == null)
-        FilledButton(
-          style: FilledButton.styleFrom(
-            minimumSize: const Size(0, 34),
-            padding: const EdgeInsets.symmetric(horizontal: 18),
-            textStyle: const TextStyle(
-              fontFamily: reviewsFont,
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          onPressed: () async {
-            await Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const LoginPage()),
-            );
-            onAfterLogin();
-          },
-          child: const Text('Login'),
-        )
-      else ...[
-        // Di layar kecil (< 360px) cukup tampilkan avatar agar username tidak menabrak logo.
-        if (MediaQuery.sizeOf(context).width >= 360)
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 115),
-              child: Text(
-                username,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontFamily: reviewsFont,
-                  color: ReviewColors.ink,
-                  fontSize: 12,
-                  letterSpacing: -0.3,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-          ),
-        CircleAvatar(
-          radius: 17,
-          backgroundColor: ReviewColors.ink,
-          foregroundColor: Colors.white,
-          child: Text(
-            username.isEmpty ? 'U' : username[0].toUpperCase(),
-            style: const TextStyle(
-              fontFamily: reviewsFont,
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ),
-      ],
-      const SizedBox(width: 20),
-    ],
-  );
-}
+  bool showName = true,
+  bool loaded = true,
+  VoidCallback? onAfterLogin,
+}) => wrapUpAppBar(
+  context,
+  username: username,
+  showName: showName,
+  loaded: loaded,
+);
 
 /// Chip filter berbentuk pil sesuai Figma ("Semua", "5 bintang", dst.)
 class ReviewsChip extends StatelessWidget {
@@ -290,84 +190,15 @@ class ReviewsChip extends StatelessWidget {
   }
 }
 
-/// Bottom navigation bar Ulasan & Rating (tab Supplier aktif)
+/// Bottom navigation bar Ulasan & Rating yang mendelegasikan ke [WrapUpNavBar].
 class ReviewsNavBar extends StatelessWidget {
-  const ReviewsNavBar({super.key});
+  final bool atList;
 
-  void _open(BuildContext context, Widget page) => Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(builder: (_) => page),
-        (_) => false,
-      );
+  const ReviewsNavBar({super.key, this.atList = false});
 
   @override
-  Widget build(BuildContext context) {
-    Widget item(String label, String icon, Widget Function() page) {
-      final active = label == 'Supplier';
-      final color = active ? ReviewColors.ink : ReviewColors.muted;
-      return Expanded(
-        child: InkWell(
-          onTap: () => _open(context, page()),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 58,
-                height: 29,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: active ? const Color(0xFFE8F3B9) : null,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Image.asset(
-                  'assets/groupbuy/$icon.png',
-                  width: 21,
-                  height: 21,
-                  color: color,
-                ),
-              ),
-              const SizedBox(height: 3),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    fontFamily: reviewsFont,
-                    color: color,
-                    fontSize: 10,
-                    height: 1.5,
-                    fontWeight: active ? FontWeight.w800 : FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return Material(
-      color: Colors.white,
-      shape: const Border(top: BorderSide(color: Color(0xFFECEFEC))),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 64,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
-            child: Row(
-              children: [
-                const MenuNavItem(),
-                item('Katalog', 'tab-katalog', () => const CatalogPage()),
-                item('Patungan', 'tab-patungan', () => const GroupbuyPage()),
-                item('Supplier', 'tab-supplier', () => const SuppliersPage()),
-                item('Kebutuhan', 'tab-kebutuhan', () => const NeedsPage()),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => WrapUpNavBar(
+    activeTab: WrapUpTab.reviews,
+    atList: atList,
+  );
 }
