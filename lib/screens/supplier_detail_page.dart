@@ -6,6 +6,8 @@ import 'package:provider/provider.dart';
 
 import '../config.dart';
 import '../models/supplier.dart';
+import '../widgets/app_drawer.dart';
+import '../widgets/wrapup_sheets.dart';
 import 'reviews_page.dart';
 import 'supplier_profile_page.dart';
 import 'suppliers_style.dart';
@@ -119,28 +121,16 @@ class _SupplierDetailPageState extends State<SupplierDetailPage> {
   Future<void> _confirmAndDelete(Supplier supplier) async {
     if (_isDeleting) return;
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Hapus Profil Supplier'),
-        content: Text(
-          'Yakin ingin menghapus profil "${supplier.businessName}"?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: SupplierColors.red),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Hapus'),
-          ),
-        ],
-      ),
+    final confirmed = await showConfirmSheet(
+      context,
+      title: 'Hapus Profil Supplier?',
+      message:
+          'Profil "${supplier.businessName}" akan dihapus dari daftar supplier.',
+      confirmLabel: 'Hapus Profil',
+      cancelLabel: 'Batal',
     );
 
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
 
     setState(() => _isDeleting = true);
     final request = context.read<CookieRequest>();
@@ -208,6 +198,7 @@ class _SupplierDetailPageState extends State<SupplierDetailPage> {
                 if (mounted) setState(() {});
               },
             ),
+            drawer: const AppDrawer(),
             bottomNavigationBar: const SupplierNavBar(),
             body: _buildBody(supplier, isOwner),
           ),

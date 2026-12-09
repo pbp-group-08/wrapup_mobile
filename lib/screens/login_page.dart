@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../config.dart';
 import '../widgets/app_drawer.dart';
+import '../widgets/wrapup_sheets.dart';
 import 'home_page.dart';
 import 'supplier_profile_page.dart';
 import 'suppliers_style.dart';
@@ -177,6 +178,24 @@ class _LoginPageState extends State<LoginPage> {
       _isRegisterMode = !_isRegisterMode;
       _formKey.currentState?.reset();
     });
+  }
+
+  Future<void> _pickRole() async {
+    final picked = await showPickerSheet<String>(
+      context,
+      title: 'Pilih Peran',
+      options: const ['UMKM', 'SUPPLIER'],
+      labelOf: (role) => role == 'SUPPLIER' ? 'Supplier' : 'UMKM',
+      subtitleOf: (role) => role == 'SUPPLIER'
+          ? 'Pemasok kemasan ramah lingkungan'
+          : 'Pelaku usaha kecil atau pembeli patungan',
+      selected: _selectedRole,
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _selectedRole = picked;
+      });
+    }
   }
 
   @override
@@ -403,41 +422,30 @@ class _LoginPageState extends State<LoginPage> {
                                 ),
                                 const SizedBox(height: 10),
                                 const SupplierFieldLabel('Peran *'),
-                                DropdownButtonFormField<String>(
+                                InkWell(
                                   key: const ValueKey('auth_role'),
-                                  initialValue: _selectedRole,
-                                  style: const TextStyle(
-                                    fontFamily: suppliersFont,
-                                    color: SupplierColors.ink,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                  icon: const Icon(
-                                    Icons.keyboard_arrow_down,
-                                    color: SupplierColors.ink,
-                                  ),
-                                  decoration: supplierFieldDecoration(
-                                    hint: 'UMKM',
-                                  ),
-                                  items: const [
-                                    DropdownMenuItem(
-                                      value: 'UMKM',
-                                      child: Text('UMKM'),
+                                  borderRadius: BorderRadius.circular(999),
+                                  onTap: _isLoading ? null : _pickRole,
+                                  child: InputDecorator(
+                                    decoration: supplierFieldDecoration(
+                                      hint: 'UMKM',
+                                      suffixIcon: const Icon(
+                                        Icons.keyboard_arrow_down,
+                                        color: SupplierColors.ink,
+                                      ),
                                     ),
-                                    DropdownMenuItem(
-                                      value: 'SUPPLIER',
-                                      child: Text('Supplier'),
+                                    child: Text(
+                                      _selectedRole == 'SUPPLIER'
+                                          ? 'Supplier'
+                                          : 'UMKM',
+                                      style: const TextStyle(
+                                        fontFamily: suppliersFont,
+                                        color: SupplierColors.ink,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w500,
+                                      ),
                                     ),
-                                  ],
-                                  onChanged: _isLoading
-                                      ? null
-                                      : (value) {
-                                          if (value != null) {
-                                            setState(() {
-                                              _selectedRole = value;
-                                            });
-                                          }
-                                        },
+                                  ),
                                 ),
                               ],
                               const SizedBox(height: 10),
@@ -520,14 +528,7 @@ class _LoginPageState extends State<LoginPage> {
                               FilledButton(
                                 onPressed: _isLoading ? null : _handleSubmit,
                                 child: _isLoading
-                                    ? const SizedBox(
-                                        height: 18,
-                                        width: 18,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          color: Colors.white,
-                                        ),
-                                      )
+                                    ? const LoadingDots(color: Colors.white)
                                     : Text(_isRegisterMode ? 'Daftar' : 'Masuk'),
                               ),
                               const SizedBox(height: 10),

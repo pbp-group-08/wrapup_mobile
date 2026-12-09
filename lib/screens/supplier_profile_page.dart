@@ -6,6 +6,8 @@ import 'package:provider/provider.dart';
 
 import '../config.dart';
 import '../models/supplier.dart';
+import '../widgets/app_drawer.dart';
+import '../widgets/wrapup_sheets.dart';
 import 'suppliers_style.dart';
 
 /// halaman buat atau ubah profil pemasok sendiri lewat `/suppliers/api/profile/`.
@@ -206,28 +208,16 @@ class _SupplierProfilePageState extends State<SupplierProfilePage> {
     final profile = _profile;
     if (profile == null || _isDeleting || _isSubmitting) return;
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Hapus Profil Supplier'),
-        content: Text(
-          'Yakin ingin menghapus profil "${profile.businessName}"?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: SupplierColors.red),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Hapus'),
-          ),
-        ],
-      ),
+    final confirmed = await showConfirmSheet(
+      context,
+      title: 'Hapus Profil Supplier?',
+      message:
+          'Profil "${profile.businessName}" akan dihapus dari daftar supplier.',
+      confirmLabel: 'Hapus Profil',
+      cancelLabel: 'Batal',
     );
 
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
 
     setState(() => _isDeleting = true);
     final request = context.read<CookieRequest>();
@@ -291,6 +281,7 @@ class _SupplierProfilePageState extends State<SupplierProfilePage> {
             username: activeUsername,
             onAfterLogin: _loadMyProfile,
           ),
+          drawer: const AppDrawer(),
           bottomNavigationBar: const SupplierNavBar(),
           body: _buildBody(isCreating),
         ),
@@ -439,14 +430,7 @@ class _SupplierProfilePageState extends State<SupplierProfilePage> {
                 FilledButton(
                   onPressed: busy ? null : _handleSubmit,
                   child: _isSubmitting
-                      ? const SizedBox(
-                          height: 18,
-                          width: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
+                      ? const LoadingDots(color: Colors.white)
                       : Text(isCreating ? 'Buat Profil' : 'Simpan Profil'),
                 ),
                 const SizedBox(height: 10),
