@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'menu_nav_item.dart';
 import '../screens/catalog_page.dart';
 import '../screens/groupbuy_page.dart';
 import '../screens/login_page.dart';
@@ -123,48 +124,38 @@ PreferredSizeWidget needAppBar(
     automaticallyImplyLeading: false,
     toolbarHeight: 52,
     titleSpacing: 20,
-    title: Builder(
-      builder: (ctx) => InkWell(
-        key: const ValueKey('need_brand'),
-        borderRadius: BorderRadius.circular(8),
-        onTap: () {
-          final scaffold = Scaffold.maybeOf(ctx);
-          if (scaffold?.hasDrawer ?? false) scaffold!.openDrawer();
-        },
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
+    title: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Image.asset('assets/branding/logo-mark.png', height: 28),
+        const SizedBox(width: 8),
+        const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Image.asset('assets/branding/logo-mark.png', height: 28),
-            const SizedBox(width: 8),
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'WRAP UP!',
-                  style: TextStyle(
-                    fontFamily: needFont,
-                    color: NeedUiColors.ink,
-                    fontSize: 17,
-                    height: 18 / 17,
-                    letterSpacing: -0.65,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                Text(
-                  'Eco Packaging Hub',
-                  style: TextStyle(
-                    fontFamily: needFont,
-                    fontSize: 9,
-                    height: 13 / 9,
-                    fontWeight: FontWeight.w700,
-                    color: NeedUiColors.muted,
-                  ),
-                ),
-              ],
+            Text(
+              'WRAP UP!',
+              style: TextStyle(
+                fontFamily: needFont,
+                color: NeedUiColors.ink,
+                fontSize: 17,
+                height: 18 / 17,
+                letterSpacing: -0.65,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            Text(
+              'Eco Packaging Hub',
+              style: TextStyle(
+                fontFamily: needFont,
+                fontSize: 9,
+                height: 13 / 9,
+                fontWeight: FontWeight.w700,
+                color: NeedUiColors.muted,
+              ),
             ),
           ],
         ),
-      ),
+      ],
     ),
     actions: [
       if (username == null)
@@ -311,6 +302,7 @@ class NeedNavBar extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(10, 4, 10, 0),
             child: Row(
               children: [
+                const MenuNavItem(),
                 item('Katalog', 'tab-katalog', () => const CatalogPage()),
                 item('Patungan', 'tab-patungan', () => const GroupbuyPage()),
                 item('Supplier', 'tab-supplier', () => const SuppliersPage()),
