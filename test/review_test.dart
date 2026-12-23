@@ -290,10 +290,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Buka showPickerSheet pemilih pemasok dari header
+      // Buka showPickerSheet pemilih supplier dari header
       await tester.tap(find.byKey(const ValueKey('supplier_picker_button')));
       await tester.pumpAndSettle();
-      expect(find.text('Pilih pemasok'), findsOneWidget);
+      expect(find.text('Pilih supplier'), findsOneWidget);
       await tester.tap(find.text('Eco Pack Jaya').last);
       await tester.pumpAndSettle();
 
@@ -332,7 +332,7 @@ void main() {
       expect(find.text('Tulis Ulasan'), findsNothing);
       expect(find.text('Ulasan Saya'), findsNothing);
       expect(
-        find.text('Hanya akun UMKM yang dapat menulis ulasan pemasok.'),
+        find.text('Hanya akun UMKM yang dapat menulis ulasan supplier.'),
         findsOneWidget,
       );
     });
@@ -384,11 +384,102 @@ void main() {
       );
       expect(find.text('Tulis Ulasan'), findsNothing);
     });
+
+    testWidgets(
+        'Akun Admin melihat tombol Hapus pada ulasan orang lain tanpa tombol Edit',
+        (tester) async {
+      tester.view.physicalSize = const Size(390, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final fakeRequest = _FakeCookieRequest(
+        reviewsPayload: {
+          'results': [sampleReviewJson],
+        },
+        loggedInUser: {
+          'id': 99,
+          'username': 'admin_wrapup',
+          'role': 'ADMIN',
+          'is_admin': true,
+        },
+      );
+
+      await tester.pumpWidget(
+        Provider<CookieRequest>.value(
+          value: fakeRequest,
+          child: const MaterialApp(
+            home: ReviewsPage(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Edit Ulasan'), findsNothing);
+      expect(find.text('Hapus'), findsOneWidget);
+
+      await tester.tap(find.text('Hapus'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Ulasan dari umkm_kue akan dihapus.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets(
+        'Rata-rata rating tetap dari semua ulasan saat pencarian aktif dan tampil tombol Reset Filter',
+        (tester) async {
+      tester.view.physicalSize = const Size(390, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final fakeRequest = _FakeCookieRequest(
+        reviewsPayload: {
+          'results': [
+            sampleReviewJson, // rating 4
+            {
+              ...sampleReviewJson,
+              'id': 8,
+              'reviewer_id': 9,
+              'reviewer': 'umkm_lain',
+              'rating': 2,
+              'comment': 'Agak lambat.',
+            },
+          ],
+        },
+      );
+
+      await tester.pumpWidget(
+        Provider<CookieRequest>.value(
+          value: fakeRequest,
+          child: const MaterialApp(
+            home: ReviewsPage(initialSupplierId: 1),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Rata-rata awal (4 + 2) / 2 = 3.0
+      expect(find.text('3.0'), findsOneWidget);
+      expect(find.text('2 ulasan UMKM'), findsOneWidget);
+
+      // Cari kata yang tidak ada -> daftar kosong + tombol Reset Filter, tapi skor tetap 3.0!
+      fakeRequest.filteredPayload = {'results': []};
+      await tester.tap(find.byKey(const ValueKey('toggle_search_button')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'tidak_ada');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+
+      expect(find.text('3.0'), findsOneWidget);
+      expect(find.text('2 ulasan UMKM'), findsOneWidget);
+      expect(find.text('Reset Filter'), findsOneWidget);
+    });
   });
 }
 
 class _FakeCookieRequest extends CookieRequest {
   Map<String, dynamic> reviewsPayload;
+  Map<String, dynamic>? filteredPayload;
 
   _FakeCookieRequest({
     required this.reviewsPayload,
@@ -408,6 +499,10 @@ class _FakeCookieRequest extends CookieRequest {
           {'id': 1, 'business_name': 'Eco Pack Jaya'},
         ],
       };
+    }
+    if ((url.contains('q=') || url.contains('mine=1')) &&
+        filteredPayload != null) {
+      return filteredPayload;
     }
     return reviewsPayload;
   }

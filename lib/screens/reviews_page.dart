@@ -11,12 +11,20 @@ import '../widgets/wrapup_sheets.dart';
 import 'login_page.dart';
 import 'reviews_style.dart';
 
+/// Data ulasan dan daftar ringkasan tak terfilter untuk kartu skor rata-rata.
+class _ReviewsData {
+  final List<Review> reviews;
+  final List<Review> summaryReviews;
+
+  const _ReviewsData({required this.reviews, required this.summaryReviews});
+}
+
 /// Halaman Ulasan & Rating sesuai desain Figma mobile, terhubung penuh ke DRF:
 /// - `GET  /reviews/api/?supplier_id=&mine=1&q=`    daftar ulasan
-/// - `GET  /suppliers/api/`                         daftar pemasok
+/// - `GET  /suppliers/api/`                         daftar supplier
 /// - `POST /reviews/api/supplier/<id>/create/`      tambah ulasan
 /// - `POST /reviews/api/<id>/update/`               ubah ulasan sendiri
-/// - `POST /reviews/api/<id>/delete/`               hapus ulasan sendiri
+/// - `POST /reviews/api/<id>/delete/`               hapus ulasan (pemilik / admin)
 class ReviewsPage extends StatefulWidget {
   final int? initialSupplierId;
 
@@ -27,12 +35,12 @@ class ReviewsPage extends StatefulWidget {
 }
 
 class _ReviewsPageState extends State<ReviewsPage> {
-  late Future<List<Review>> _reviewsFuture;
+  late Future<_ReviewsData> _reviewsFuture;
   final TextEditingController _searchController = TextEditingController();
   List<SupplierOption> _suppliers = [];
   Set<int> _myReviewedSupplierIds = {};
 
-  int? _selectedSupplierId; // null = Semua Pemasok
+  int? _selectedSupplierId; // null = Semua Supplier
   int? _selectedRatingFilter; // null = Semua bintang
   bool _onlyMine = false;
   bool _showSearch = false;
@@ -100,14 +108,15 @@ class _ReviewsPageState extends State<ReviewsPage> {
   // Pengambilan data DRF
   // ---------------------------------------------------------------------------
 
-  Future<List<Review>> _fetchReviews() async {
+  Future<_ReviewsData> _fetchReviews() async {
     final request = context.read<CookieRequest>();
     final isUmkm = request.loggedIn &&
         request.jsonData['role']?.toString().toUpperCase() == 'UMKM';
     final q = _searchController.text.trim();
+    final filterMine = _onlyMine && isUmkm;
     final params = <String>[
       if (_selectedSupplierId != null) 'supplier_id=$_selectedSupplierId',
-      if (_onlyMine && isUmkm) 'mine=1',
+      if (filterMine) 'mine=1',
       if (q.isNotEmpty) 'q=${Uri.encodeComponent(q)}',
     ];
     final query = params.isEmpty ? '' : '?${params.join('&')}';
@@ -119,6 +128,25 @@ class _ReviewsPageState extends State<ReviewsPage> {
         (response['results'] as List? ?? []).cast<Map<String, dynamic>>();
     final list = results.map(Review.fromJson).toList();
 
+    // Ambil seluruh ulasan supplier (tanpa mine/q) agar rata-rata rating tidak berubah saat difilter.
+    List<Review> summaryList = list;
+    if (filterMine || q.isNotEmpty) {
+      final summaryQuery =
+          _selectedSupplierId != null ? '?supplier_id=$_selectedSupplierId' : '';
+      try {
+        final summaryRes =
+            await request.get(apiUrl('/reviews/api/$summaryQuery'));
+        if (summaryRes is Map && summaryRes['results'] is List) {
+          summaryList = (summaryRes['results'] as List)
+              .cast<Map<String, dynamic>>()
+              .map(Review.fromJson)
+              .toList();
+        }
+      } catch (_) {
+        // Jika gagal ambil ringkasan, fallback ke list aktif.
+      }
+    }
+
     // Sinkronkan daftar supplier yang sudah diulas hanya saat tidak sedang mencari (tanpa q).
     if (!request.loggedIn) {
       _myReviewedSupplierIds = {};
@@ -128,7 +156,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
           .where((r) => r.isOwnedBy(userData))
           .map((r) => r.supplierId)
           .toSet();
-      if (_selectedSupplierId == null && !_onlyMine) {
+      if (_selectedSupplierId == null && !filterMine) {
         _myReviewedSupplierIds = ownedIds;
       } else if (_selectedSupplierId != null) {
         final next = {..._myReviewedSupplierIds};
@@ -143,7 +171,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
       }
     }
 
-    return list;
+    return _ReviewsData(reviews: list, summaryReviews: summaryList);
   }
 
   /// Ambil seluruh supplier yang pernah diulas akun ini (tanpa filter pencarian q).
@@ -198,7 +226,22 @@ class _ReviewsPageState extends State<ReviewsPage> {
         _reviewsFuture = next;
       });
     }
-    await next.catchError((_) => <Review>[]);
+    await next.catchError(
+      (_) => const _ReviewsData(reviews: [], summaryReviews: []),
+    );
+  }
+
+  void _resetFilters() {
+    _searchController.clear();
+    setState(() {
+      _selectedRatingFilter = null;
+      _onlyMine = false;
+      _showSearch = false;
+      if (widget.initialSupplierId == null) {
+        _selectedSupplierId = null;
+      }
+    });
+    _refresh();
   }
 
   Future<void> _goToLogin() async {
@@ -223,16 +266,16 @@ class _ReviewsPageState extends State<ReviewsPage> {
   // ---------------------------------------------------------------------------
 
   String get _selectedSupplierLabel {
-    if (_selectedSupplierId == null) return 'Semua Pemasok';
+    if (_selectedSupplierId == null) return 'Semua Supplier';
     for (final s in _suppliers) {
       if (s.id == _selectedSupplierId) return s.businessName;
     }
-    return 'Pemasok #$_selectedSupplierId';
+    return 'Supplier #$_selectedSupplierId';
   }
 
   static const _allSuppliersOption = SupplierOption(
     id: -1,
-    businessName: 'Semua Pemasok',
+    businessName: 'Semua Supplier',
   );
 
   Future<void> _openSupplierPicker() async {
@@ -248,7 +291,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
 
     final picked = await showPickerSheet<SupplierOption>(
       context,
-      title: 'Pilih pemasok',
+      title: 'Pilih supplier',
       options: options,
       selected: current,
       labelOf: (s) => s.businessName,
@@ -277,7 +320,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
         request.jsonData['role']?.toString().toUpperCase() == 'UMKM';
     if (existing == null && !isUmkm) {
       _showSnackBar(
-        'Hanya akun UMKM yang dapat menulis ulasan pemasok.',
+        'Hanya akun UMKM yang dapat menulis ulasan supplier.',
         isError: true,
       );
       return;
@@ -287,7 +330,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
       await _fetchSuppliers();
       if (_suppliers.isEmpty) {
         _showSnackBar(
-          'Daftar pemasok belum tersedia. Pastikan sudah ada profil supplier aktif.',
+          'Daftar supplier belum tersedia. Pastikan sudah ada profil supplier aktif.',
           isError: true,
         );
         return;
@@ -303,7 +346,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
 
     if (existing == null && availableSuppliers.isEmpty) {
       _showSnackBar(
-        'Anda sudah memberi ulasan untuk semua pemasok yang tersedia.',
+        'Anda sudah memberi ulasan untuk semua supplier yang tersedia.',
         isError: true,
       );
       return;
@@ -342,11 +385,13 @@ class _ReviewsPageState extends State<ReviewsPage> {
     }
   }
 
-  Future<void> _deleteReview(Review review) async {
+  Future<void> _deleteReview(Review review, {required bool isOwn}) async {
     final confirm = await showConfirmSheet(
       context,
       title: 'Hapus ulasan ini?',
-      message: 'Ulasan Anda untuk ${review.supplierName} akan dihapus permanen.',
+      message: isOwn
+          ? 'Ulasan Anda untuk ${review.supplierName} akan dihapus permanen.'
+          : 'Ulasan dari ${review.reviewerName} akan dihapus.',
       confirmLabel: 'Hapus Ulasan',
       icon: Icons.delete_outline_rounded,
     );
@@ -387,6 +432,9 @@ class _ReviewsPageState extends State<ReviewsPage> {
     final username = isLoggedIn ? userData['username']?.toString() : null;
     final isUmkm =
         isLoggedIn && userData['role']?.toString().toUpperCase() == 'UMKM';
+    final isAdmin = isLoggedIn &&
+        (userData['is_admin'] == true ||
+            userData['role']?.toString().toUpperCase() == 'ADMIN');
 
     return Theme(
       data: reviewsTheme(context),
@@ -404,7 +452,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
           ),
           drawer: const AppDrawer(),
           bottomNavigationBar: const ReviewsNavBar(),
-          body: FutureBuilder<List<Review>>(
+          body: FutureBuilder<_ReviewsData>(
             future: _reviewsFuture,
             builder: (context, snapshot) {
               if (snapshot.connectionState != ConnectionState.done) {
@@ -421,12 +469,19 @@ class _ReviewsPageState extends State<ReviewsPage> {
                 );
               }
 
-              final all = snapshot.data ?? [];
+              final data = snapshot.data ??
+                  const _ReviewsData(reviews: [], summaryReviews: []);
+              final all = data.reviews;
               final filtered = _selectedRatingFilter == null
                   ? all
                   : all
                       .where((r) => r.rating == _selectedRatingFilter)
                       .toList();
+              final hasActiveFilter = _selectedRatingFilter != null ||
+                  _onlyMine ||
+                  _searchController.text.trim().isNotEmpty ||
+                  (widget.initialSupplierId == null &&
+                      _selectedSupplierId != null);
 
               final reviewedIds = isLoggedIn
                   ? {
@@ -462,7 +517,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
                       ),
                     ),
                     const SizedBox(height: 14),
-                    _RatingSummaryCard(reviews: all),
+                    _RatingSummaryCard(reviews: data.summaryReviews),
                     const SizedBox(height: 14),
                     _buildActionSection(
                       isLoggedIn: isLoggedIn,
@@ -489,19 +544,28 @@ class _ReviewsPageState extends State<ReviewsPage> {
                     ),
                     const SizedBox(height: 12),
                     if (filtered.isEmpty)
-                      _EmptyCard(onlyMine: _onlyMine)
+                      _EmptyCard(
+                        onlyMine: _onlyMine,
+                        hasActiveFilter: hasActiveFilter,
+                        onReset: _resetFilters,
+                      )
                     else
                       ...filtered.map(
-                        (review) => Padding(
-                          padding: const EdgeInsets.only(bottom: 14),
-                          child: ReviewCard(
-                            review: review,
-                            isMine: isLoggedIn && review.isOwnedBy(userData),
-                            showSupplierName: _selectedSupplierId == null,
-                            onEdit: () => _openReviewForm(existing: review),
-                            onDelete: () => _deleteReview(review),
-                          ),
-                        ),
+                        (review) {
+                          final isOwn = isLoggedIn && review.isOwnedBy(userData);
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 14),
+                            child: ReviewCard(
+                              review: review,
+                              isMine: isOwn,
+                              canDelete: isOwn || isAdmin,
+                              showSupplierName: _selectedSupplierId == null,
+                              onEdit: () => _openReviewForm(existing: review),
+                              onDelete: () =>
+                                  _deleteReview(review, isOwn: isOwn),
+                            ),
+                          );
+                        },
                       ),
                     const SizedBox(height: 12),
                     const Center(
@@ -662,7 +726,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
           borderRadius: BorderRadius.circular(14),
         ),
         child: const Text(
-          'Hanya akun UMKM yang dapat menulis ulasan pemasok.',
+          'Hanya akun UMKM yang dapat menulis ulasan supplier.',
           style: TextStyle(
             fontFamily: reviewsFont,
             color: ReviewColors.infoText,
@@ -908,6 +972,7 @@ class _RatingSummaryCard extends StatelessWidget {
 class ReviewCard extends StatelessWidget {
   final Review review;
   final bool isMine;
+  final bool canDelete;
   final bool showSupplierName;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
@@ -916,10 +981,11 @@ class ReviewCard extends StatelessWidget {
     super.key,
     required this.review,
     required this.isMine,
+    bool? canDelete,
     this.showSupplierName = true,
     required this.onEdit,
     required this.onDelete,
-  });
+  }) : canDelete = canDelete ?? isMine;
 
   @override
   Widget build(BuildContext context) {
@@ -1016,30 +1082,32 @@ class ReviewCard extends StatelessWidget {
             ],
           ),
         ),
-        if (isMine) ...[
+        if (isMine || canDelete) ...[
           const SizedBox(height: 10),
           Row(
             children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: onEdit,
-                  child: const Text('Edit Ulasan'),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: ReviewColors.danger,
-                    side: const BorderSide(
-                      color: ReviewColors.danger,
-                      width: 1.2,
-                    ),
+              if (isMine)
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: onEdit,
+                    child: const Text('Edit Ulasan'),
                   ),
-                  onPressed: onDelete,
-                  child: const Text('Hapus'),
                 ),
-              ),
+              if (isMine && canDelete) const SizedBox(width: 10),
+              if (canDelete)
+                Expanded(
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: ReviewColors.danger,
+                      side: const BorderSide(
+                        color: ReviewColors.danger,
+                        width: 1.2,
+                      ),
+                    ),
+                    onPressed: onDelete,
+                    child: const Text('Hapus'),
+                  ),
+                ),
             ],
           ),
         ],
@@ -1172,7 +1240,7 @@ class _ReviewFormSheetState extends State<_ReviewFormSheet> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    widget.isEdit ? 'Edit Ulasan' : 'Tulis Ulasan Pemasok',
+                    widget.isEdit ? 'Edit Ulasan' : 'Tulis Ulasan Supplier',
                     style: const TextStyle(
                       fontFamily: reviewsFont,
                       fontSize: 18,
@@ -1188,7 +1256,7 @@ class _ReviewFormSheetState extends State<_ReviewFormSheet> {
               ),
               const SizedBox(height: 14),
               const Text(
-                'Pemasok',
+                'Supplier',
                 style: TextStyle(
                   fontFamily: reviewsFont,
                   fontSize: 13,
@@ -1218,7 +1286,7 @@ class _ReviewFormSheetState extends State<_ReviewFormSheet> {
                 )
               else
                 FormField<SupplierOption>(
-                  validator: (_) => _supplierId == null ? 'Pilih pemasok' : null,
+                  validator: (_) => _supplierId == null ? 'Pilih supplier' : null,
                   builder: (field) {
                     final current = widget.suppliers
                         .where((s) => s.id == _supplierId)
@@ -1230,7 +1298,7 @@ class _ReviewFormSheetState extends State<_ReviewFormSheet> {
                         FocusScope.of(context).unfocus();
                         final picked = await showPickerSheet<SupplierOption>(
                           context,
-                          title: 'Pilih pemasok',
+                          title: 'Pilih supplier',
                           options: widget.suppliers,
                           selected: current,
                           labelOf: (s) => s.businessName,
@@ -1253,7 +1321,7 @@ class _ReviewFormSheetState extends State<_ReviewFormSheet> {
                           ),
                         ),
                         child: Text(
-                          current?.businessName ?? 'Pilih pemasok...',
+                          current?.businessName ?? 'Pilih supplier...',
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontFamily: reviewsFont,
@@ -1367,11 +1435,26 @@ class _ReviewFormSheetState extends State<_ReviewFormSheet> {
 
 class _EmptyCard extends StatelessWidget {
   final bool onlyMine;
+  final bool hasActiveFilter;
+  final VoidCallback onReset;
 
-  const _EmptyCard({required this.onlyMine});
+  const _EmptyCard({
+    required this.onlyMine,
+    required this.hasActiveFilter,
+    required this.onReset,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final title = onlyMine
+        ? 'Anda belum menulis ulasan.'
+        : hasActiveFilter
+            ? 'Tidak ada ulasan yang cocok dengan filter.'
+            : 'Belum ada ulasan untuk supplier ini.';
+    final subtitle = hasActiveFilter
+        ? 'Coba ubah atau reset filter untuk melihat ulasan lainnya.'
+        : 'Jadilah UMKM pertama yang memberikan ulasan!';
+
     return ReviewsGlowCard(
       radius: 22,
       border: 2,
@@ -1385,9 +1468,7 @@ class _EmptyCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Text(
-            onlyMine
-                ? 'Anda belum menulis ulasan.'
-                : 'Belum ada ulasan untuk filter ini.',
+            title,
             textAlign: TextAlign.center,
             style: const TextStyle(
               fontFamily: reviewsFont,
@@ -1397,15 +1478,22 @@ class _EmptyCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
-            'Coba ganti filter bintang atau pemasok di atas.',
+          Text(
+            subtitle,
             textAlign: TextAlign.center,
-            style: TextStyle(
+            style: const TextStyle(
               fontFamily: reviewsFont,
               color: ReviewColors.muted,
               fontSize: 12,
             ),
           ),
+          if (hasActiveFilter) ...[
+            const SizedBox(height: 14),
+            OutlinedButton(
+              onPressed: onReset,
+              child: const Text('Reset Filter'),
+            ),
+          ],
         ],
       ),
     );
