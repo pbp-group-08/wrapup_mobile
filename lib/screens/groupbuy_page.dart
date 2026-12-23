@@ -6,17 +6,23 @@ import '../models/campaign.dart';
 import '../services/groupbuy_api.dart';
 import '../widgets/wrapup_sheets.dart';
 import '../widgets/wrapup_chrome.dart';
-import 'catalog_page.dart';
 import 'groupbuy_filter_sheet.dart';
 import 'groupbuy_detail_page.dart';
 import 'groupbuy_form_page.dart';
+import 'groupbuy_supplier_page.dart';
 import 'groupbuy_widgets.dart';
 
 export 'groupbuy_widgets.dart' show CampaignCard;
 
 /// Daftar kampanye patungan dari /groupbuy/api/campaigns/, dengan filter seperti di web.
 class GroupbuyPage extends StatefulWidget {
-  const GroupbuyPage({super.key});
+  /// Isi awal kolom pencarian, misalnya nama produk dari detail katalog.
+  final String initialQuery;
+
+  /// Produk yang langsung terpilih saat menekan Buat Kampanye dari halaman ini.
+  final int? initialProductId;
+
+  const GroupbuyPage({super.key, this.initialQuery = '', this.initialProductId});
 
   @override
   State<GroupbuyPage> createState() => _GroupbuyPageState();
@@ -24,7 +30,8 @@ class GroupbuyPage extends StatefulWidget {
 
 class _GroupbuyPageState extends State<GroupbuyPage> {
   late final GroupbuyApi _api = GroupbuyApi(context.read<CookieRequest>());
-  final _search = TextEditingController();
+  late final _search = TextEditingController(text: widget.initialQuery);
+  late final _materials = _api.materials();
 
   CurrentUser? _user;
   bool _userLoaded = false;
@@ -34,6 +41,11 @@ class _GroupbuyPageState extends State<GroupbuyPage> {
   @override
   void initState() {
     super.initState();
+    // Akun supplier dialihkan ke SupplierCampaignsPage di build, jadi tidak perlu memuat daftar.
+    if (isSupplierSession(context.read<CookieRequest>())) {
+      _campaigns = Future.value(const []);
+      return;
+    }
     _campaigns = _load();
     _api
         .currentUser()
@@ -72,11 +84,20 @@ class _GroupbuyPageState extends State<GroupbuyPage> {
     _apply(const GroupbuyFilter());
   }
 
+  /// Ada pencarian atau filter yang aktif.
+  bool get _filtered =>
+      _search.text.trim().isNotEmpty ||
+      _filter.status != null ||
+      _filter.materialId != null ||
+      _filter.foodGrade ||
+      _filter.mine;
+
   Future<void> _openFilter(BuildContext context) async {
     final result = await showGroupbuyFilter(
       context,
       initial: _filter,
       showMine: _user != null,
+      materials: _materials,
       count: (filter) async => (await _fetch(filter)).length,
     );
     if (result != null && mounted) _apply(result);
@@ -104,7 +125,10 @@ class _GroupbuyPageState extends State<GroupbuyPage> {
   Future<void> _openCreate() async {
     final created = await Navigator.push<Campaign>(
       context,
-      MaterialPageRoute(builder: (_) => const GroupbuyFormPage()),
+      MaterialPageRoute(
+        builder: (_) =>
+            GroupbuyFormPage(initialProductId: widget.initialProductId),
+      ),
     );
     if (created == null || !mounted) return;
     showMessage(context, 'Kampanye ${created.productName} berhasil dibuat.');
@@ -114,9 +138,10 @@ class _GroupbuyPageState extends State<GroupbuyPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isSupplier =
-        isSupplierSession(context.read<CookieRequest>()) ||
-        (_user != null && _user!.role.toUpperCase() == 'SUPPLIER');
+    // Supplier tidak bisa gabung patungan, jadi halamannya khusus kampanye produknya sendiri.
+    if (isSupplierSession(context.read<CookieRequest>())) {
+      return const SupplierCampaignsPage();
+    }
 
     return Theme(
       data: groupbuyTheme(context),
@@ -134,58 +159,7 @@ class _GroupbuyPageState extends State<GroupbuyPage> {
           floatingActionButton: (_user?.isUmkm ?? false)
               ? _CreateButton(onTap: _openCreate)
               : const SizedBox.shrink(),
-          body: isSupplier
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: GlowCard(
-                      radius: 24,
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.storefront_outlined,
-                            size: 40,
-                            color: GroupbuyColors.ink,
-                          ),
-                          const SizedBox(height: 12),
-                          const Text(
-                            'Patungan Beli khusus akun UMKM',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: GroupbuyColors.ink,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          const Text(
-                            'Akun Supplier dapat mengelola produk di Katalog dan memantau permintaan di Papan Kebutuhan.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: GroupbuyColors.muted,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          FilledButton(
-                            onPressed: () => Navigator.pushAndRemoveUntil(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const CatalogPage(),
-                              ),
-                              (_) => false,
-                            ),
-                            child: const Text('Buka Katalog Produk'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                )
-              : FutureBuilder<List<Campaign>>(
+          body: FutureBuilder<List<Campaign>>(
             future: _campaigns,
             builder: (context, snapshot) {
               final loading = snapshot.connectionState != ConnectionState.done;
@@ -235,7 +209,7 @@ class _GroupbuyPageState extends State<GroupbuyPage> {
                         key: const ValueKey('empty'),
                         duration: const Duration(milliseconds: 250),
                         scaleFrom: 0.95,
-                        child: _EmptyState(onReset: _reset),
+                        child: _EmptyState(onReset: _filtered ? _reset : null),
                       )
                     else
                       // Satu fade untuk seluruh daftar, supaya tidak berulang saat di-scroll.
@@ -456,7 +430,8 @@ class _ChipStrip extends StatelessWidget {
 }
 
 class _EmptyState extends StatelessWidget {
-  final VoidCallback onReset;
+  /// Null kalau tidak ada filter aktif, artinya memang belum ada kampanye.
+  final VoidCallback? onReset;
 
   const _EmptyState({required this.onReset});
 
@@ -484,10 +459,12 @@ class _EmptyState extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
-          const Text(
-            'Tidak ada kampanye yang cocok',
+          Text(
+            onReset == null
+                ? 'Belum ada kampanye patungan'
+                : 'Tidak ada kampanye yang cocok',
             textAlign: TextAlign.center,
-            style: TextStyle(
+            style: const TextStyle(
               color: GroupbuyColors.ink,
               fontSize: 17,
               letterSpacing: -0.4,
@@ -495,17 +472,24 @@ class _EmptyState extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
-            'Ubah atau reset filter untuk melihat kampanye lain.',
+          Text(
+            onReset == null
+                ? 'Kampanye yang dibuat UMKM akan muncul di sini.'
+                : 'Ubah atau reset filter untuk melihat kampanye lain.',
             textAlign: TextAlign.center,
-            style: TextStyle(
+            style: const TextStyle(
               color: GroupbuyColors.muted,
               fontSize: 12,
               fontWeight: FontWeight.w500,
             ),
           ),
-          const SizedBox(height: 14),
-          OutlinedButton(onPressed: onReset, child: const Text('Reset filter')),
+          if (onReset != null) ...[
+            const SizedBox(height: 14),
+            OutlinedButton(
+              onPressed: onReset,
+              child: const Text('Reset filter'),
+            ),
+          ],
         ],
       ),
     );

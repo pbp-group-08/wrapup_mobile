@@ -5,7 +5,6 @@ import 'package:provider/provider.dart';
 
 import '../widgets/wrapup_chrome.dart';
 import 'catalog_page.dart';
-import 'groupbuy_page.dart';
 import 'groupbuy_style.dart';
 import 'login_page.dart';
 import 'needs_page.dart';
@@ -71,11 +70,13 @@ class HomePage extends StatelessWidget {
                   const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 16),
                     child: Text(
-                      'About Wrap Up',
+                      'Patungan Kemasan Ramah Lingkungan',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: GroupbuyColors.ink,
-                        fontSize: 30,
+                        fontSize: 26,
+                        height: 1.2,
+                        letterSpacing: -0.7,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -112,8 +113,19 @@ class HomePage extends StatelessWidget {
                             fontWeight: FontWeight.w800,
                           ),
                         ),
-                        onPressed: () => _open(context, const CatalogPage()),
-                        child: const Text('Mulai Sekarang'),
+                        onPressed: () => _open(
+                          context,
+                          username == null
+                              ? const CatalogPage()
+                              : groupbuyHome(request),
+                        ),
+                        child: Text(
+                          username == null
+                              ? 'Mulai Sekarang'
+                              : isSupplier
+                              ? 'Kampanye Produk Saya'
+                              : 'Lihat Patungan Beli',
+                        ),
                       ),
                       OutlinedButton(
                         style: OutlinedButton.styleFrom(
@@ -124,17 +136,9 @@ class HomePage extends StatelessWidget {
                           context,
                           username == null
                               ? const LoginPage()
-                              : isSupplier
-                              ? const SuppliersPage()
-                              : const GroupbuyPage(),
+                              : const CatalogPage(),
                         ),
-                        child: Text(
-                          username == null
-                              ? 'Login'
-                              : isSupplier
-                              ? 'Lihat Supplier'
-                              : 'Lihat Patungan',
-                        ),
+                        child: Text(username == null ? 'Login' : 'Lihat Katalog'),
                       ),
                     ],
                   ),
@@ -148,7 +152,7 @@ class HomePage extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  _Modules(hideGroupbuy: isSupplier),
+                  _Modules(isSupplier: isSupplier, groupbuy: groupbuyHome(request)),
                 ],
               ),
             ),
@@ -320,9 +324,10 @@ class _Slide extends StatelessWidget {
 }
 
 class _Modules extends StatelessWidget {
-  final bool hideGroupbuy;
+  final bool isSupplier;
+  final Widget groupbuy;
 
-  const _Modules({this.hideGroupbuy = false});
+  const _Modules({required this.isSupplier, required this.groupbuy});
 
   @override
   Widget build(BuildContext context) {
@@ -392,13 +397,14 @@ class _Modules extends StatelessWidget {
             'tab-katalog',
             const CatalogPage(),
           ),
-          if (!hideGroupbuy)
-            card(
-              'Patungan Beli',
-              'Gabung UMKM lain buat capai minimum order.',
-              'tab-patungan',
-              const GroupbuyPage(),
-            ),
+          card(
+            isSupplier ? 'Kampanye Produk Saya' : 'Patungan Beli',
+            isSupplier
+                ? 'Pantau patungan UMKM atas produk Anda.'
+                : 'Gabung UMKM lain buat capai minimum order.',
+            'tab-patungan',
+            groupbuy,
+          ),
           card(
             'Supplier',
             'Lihat profil dan status verifikasi pemasok.',

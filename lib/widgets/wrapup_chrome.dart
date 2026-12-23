@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
+import '../screens/admin_page.dart';
 import '../screens/catalog_page.dart';
 import '../screens/groupbuy_page.dart';
+import '../screens/groupbuy_supplier_page.dart';
 import '../screens/home_page.dart';
 import '../screens/login_page.dart';
 import '../screens/needs_page.dart';
@@ -24,47 +26,70 @@ bool isSupplierSession(CookieRequest request) =>
     request.loggedIn &&
     request.jsonData['role']?.toString().toUpperCase() == 'SUPPLIER';
 
+/// Akun admin: `is_admin` dari server, atau role ADMIN kalau server belum mengirimnya.
+bool isAdminSession(CookieRequest request) =>
+    request.loggedIn &&
+    (request.jsonData['is_admin'] == true ||
+        request.jsonData['role']?.toString().toUpperCase() == 'ADMIN');
+
+/// Halaman patungan sesuai akun: supplier hanya melihat kampanye atas produknya sendiri.
+Widget groupbuyHome(CookieRequest request) => isSupplierSession(request)
+    ? const SupplierCampaignsPage()
+    : const GroupbuyPage();
+
+/// Pindah ke halaman utama modul dengan Beranda di bawahnya, supaya tombol Back
+/// kembali ke Beranda dulu dan tidak langsung menutup aplikasi.
+void openModule(BuildContext context, Widget page) {
+  final navigator = Navigator.of(context);
+  navigator.pushAndRemoveUntil(
+    MaterialPageRoute(builder: (_) => const HomePage()),
+    (_) => false,
+  );
+  if (page is! HomePage) {
+    navigator.push(MaterialPageRoute(builder: (_) => page));
+  }
+}
+
+/// Isi menu utama sesuai akun; dipakai panel menu dan [AppDrawer].
+List<MenuEntry> moduleEntries(CookieRequest request) => [
+  MenuEntry('Beranda', Icons.home_outlined, () => const HomePage()),
+  if (isAdminSession(request))
+    MenuEntry(
+      'Menu Admin',
+      Icons.admin_panel_settings_outlined,
+      () => const AdminPage(),
+    ),
+  MenuEntry(
+    isSupplierSession(request) ? 'Kampanye Produk Saya' : 'Patungan MOQ',
+    Icons.groups_outlined,
+    () => groupbuyHome(request),
+  ),
+  MenuEntry(
+    'Katalog Produk',
+    Icons.inventory_2_outlined,
+    () => const CatalogPage(),
+  ),
+  MenuEntry('Review & Rating', Icons.star_outline, () => const ReviewsPage()),
+  MenuEntry(
+    'Papan Kebutuhan',
+    Icons.campaign_outlined,
+    () => const NeedsPage(),
+  ),
+  MenuEntry('Supplier', Icons.storefront_outlined, () => const SuppliersPage()),
+];
+
 /// Tab aktif untuk [WrapUpNavBar].
 enum WrapUpTab { home, catalog, groupbuy, suppliers, needs, reviews }
 
 /// Membuka panel menu mengambang bergaya WrapUp dengan animasi halus (slide + scale + fade).
 Future<void> showWrapUpMenu(BuildContext context) {
   final request = context.read<CookieRequest>();
-  final hideGroupbuy = isSupplierSession(request);
   final loggedIn = request.loggedIn;
   final username = loggedIn
       ? (request.jsonData['username']?.toString() ?? '')
       : '';
 
-  final items = <_MenuEntry>[
-    _MenuEntry('Beranda', Icons.home_outlined, () => const HomePage()),
-    if (!hideGroupbuy)
-      _MenuEntry(
-        'Patungan Beli',
-        Icons.groups_outlined,
-        () => const GroupbuyPage(),
-      ),
-    _MenuEntry(
-      'Katalog Produk',
-      Icons.inventory_2_outlined,
-      () => const CatalogPage(),
-    ),
-    _MenuEntry(
-      'Review & Rating',
-      Icons.star_outline,
-      () => const ReviewsPage(),
-    ),
-    _MenuEntry(
-      'Papan Kebutuhan',
-      Icons.campaign_outlined,
-      () => const NeedsPage(),
-    ),
-    _MenuEntry(
-      'Pemasok',
-      Icons.storefront_outlined,
-      () => const SuppliersPage(),
-    ),
-  ];
+  final items = moduleEntries(request);
 
   return showGeneralDialog<void>(
     context: context,
@@ -78,9 +103,7 @@ Future<void> showWrapUpMenu(BuildContext context) {
 
       void openPage(Widget Function() builder) {
         Navigator.of(dialogContext).pop();
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => builder()),
-        );
+        openModule(context, builder());
       }
 
       return SafeArea(
@@ -312,12 +335,13 @@ Future<void> showWrapUpMenu(BuildContext context) {
   );
 }
 
-class _MenuEntry {
+/// Satu baris di menu utama.
+class MenuEntry {
   final String title;
   final IconData icon;
   final Widget Function() builder;
 
-  const _MenuEntry(this.title, this.icon, this.builder);
+  const MenuEntry(this.title, this.icon, this.builder);
 }
 
 /// Header bersama WrapUp: tombol menu halus di kiri atas, logo diperkecil di sebelahnya,
@@ -521,7 +545,7 @@ class _BurgerButton extends StatelessWidget {
 
 /// Bottom navigation bar bersama untuk seluruh modul WrapUp.
 ///
-/// Otomatis menyembunyikan tab Patungan untuk akun `SUPPLIER`.
+/// Tab Patungan membuka kampanye produknya sendiri untuk akun `SUPPLIER`.
 /// Cara pakai di halaman modul:
 /// `bottomNavigationBar: const WrapUpNavBar(activeTab: WrapUpTab.catalog, atList: true)`
 class WrapUpNavBar extends StatelessWidget {
@@ -536,16 +560,9 @@ class WrapUpNavBar extends StatelessWidget {
     this.atList = false,
   });
 
-  void _open(BuildContext context, Widget page) => Navigator.pushAndRemoveUntil(
-    context,
-    MaterialPageRoute(builder: (_) => page),
-    (_) => false,
-  );
-
   @override
   Widget build(BuildContext context) {
     final request = context.read<CookieRequest>();
-    final hideGroupbuy = isSupplierSession(request);
 
     Widget item(
       WrapUpTab tab,
@@ -559,7 +576,7 @@ class WrapUpNavBar extends StatelessWidget {
         child: InkWell(
           onTap: () {
             if (active && atList) return;
-            _open(context, builder());
+            openModule(context, builder());
           },
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -616,13 +633,12 @@ class WrapUpNavBar extends StatelessWidget {
                   'tab-katalog',
                   () => const CatalogPage(),
                 ),
-                if (!hideGroupbuy)
-                  item(
-                    WrapUpTab.groupbuy,
-                    'Patungan',
-                    'tab-patungan',
-                    () => const GroupbuyPage(),
-                  ),
+                item(
+                  WrapUpTab.groupbuy,
+                  isSupplierSession(request) ? 'Kampanye' : 'Patungan',
+                  'tab-patungan',
+                  () => groupbuyHome(request),
+                ),
                 item(
                   WrapUpTab.suppliers,
                   'Supplier',

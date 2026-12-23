@@ -6,6 +6,7 @@ import '../models/campaign.dart';
 import '../services/groupbuy_api.dart';
 import '../widgets/wrapup_sheets.dart';
 import 'groupbuy_widgets.dart';
+import 'login_page.dart';
 
 /// Detail kampanye: peserta, gabung / ubah jumlah, batal komitmen, ubah deadline, hapus.
 ///
@@ -137,19 +138,30 @@ class _GroupbuyDetailPageState extends State<GroupbuyDetailPage> {
     }, 'Batas waktu diubah.');
   }
 
-  Future<void> _delete(Campaign c) async {
+  Future<void> _login() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const LoginPage()),
+    );
+    if (mounted) _load();
+  }
+
+  Future<void> _delete(Campaign c, {bool asAdmin = false}) async {
     final ok = await showConfirmSheet(
       context,
-      title: 'Batalkan kampanye?',
-      message: 'Kampanye dan semua komitmennya akan dihapus.',
-      confirmLabel: 'Batalkan kampanye',
-      cancelLabel: 'Tetap lanjut',
+      title: asAdmin ? 'Hapus kampanye ini?' : 'Batalkan kampanye?',
+      message: asAdmin
+          ? '${c.participants.length} peserta (${c.committedQty} pcs) ikut terhapus '
+                'dan tidak bisa dikembalikan.'
+          : 'Kampanye dan semua komitmennya akan dihapus.',
+      confirmLabel: asAdmin ? 'Hapus kampanye' : 'Batalkan kampanye',
+      cancelLabel: asAdmin ? 'Tidak jadi' : 'Tetap lanjut',
     );
     if (!ok || !mounted) return;
     await _run(() async {
       await _api.delete(c.id);
       if (mounted) Navigator.pop(context);
-    }, 'Kampanye dibatalkan.');
+    }, asAdmin ? 'Kampanye dihapus.' : 'Kampanye dibatalkan.');
   }
 
   @override
@@ -182,8 +194,10 @@ class _GroupbuyDetailPageState extends State<GroupbuyDetailPage> {
                         const GroupbuyBackRow(),
                         _summary(c),
                         const SizedBox(height: 14),
-                        _joinCard(c),
-                        const SizedBox(height: 14),
+                        if (!(_user?.isSupplier ?? false)) ...[
+                          _joinCard(c),
+                          const SizedBox(height: 14),
+                        ],
                         _participants(c),
                         const SizedBox(height: 18),
                         const GroupbuyFooter(),
@@ -216,10 +230,13 @@ class _GroupbuyDetailPageState extends State<GroupbuyDetailPage> {
 
   Widget _summary(Campaign c) {
     final user = _user;
-    final canManage =
+    final isAdmin = user?.isAdmin ?? false;
+    // Sama dengan web: kampanye yang gagal tetap bisa dihapus pembuatnya, tapi batas
+    // waktunya tidak bisa diubah lagi.
+    final canDelete =
+        !isAdmin &&
         user != null &&
         user.isUmkm &&
-        c.isOpen &&
         c.creator == user.username &&
         !_creatorLocked(c);
     return GlowCard(
@@ -250,17 +267,19 @@ class _GroupbuyDetailPageState extends State<GroupbuyDetailPage> {
             'Batas waktu: ${formatDateTime(c.deadline)}\nDibuat oleh: ${c.creator}',
             style: _body,
           ),
-          if (canManage) ...[
+          if (canDelete) ...[
             const SizedBox(height: 12),
             Row(
               children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: _busy ? null : () => _editDeadline(c),
-                    child: const Text('Ubah Kampanye'),
+                if (c.isOpen) ...[
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: _busy ? null : () => _editDeadline(c),
+                      child: const Text('Ubah Kampanye'),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
+                  const SizedBox(width: 8),
+                ],
                 Expanded(
                   child: OutlinedButton(
                     style: OutlinedButton.styleFrom(
@@ -274,6 +293,17 @@ class _GroupbuyDetailPageState extends State<GroupbuyDetailPage> {
               ],
             ),
           ],
+          if (isAdmin) ...[
+            const SizedBox(height: 12),
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: GroupbuyColors.red,
+                side: const BorderSide(color: GroupbuyColors.red),
+              ),
+              onPressed: _busy ? null : () => _delete(c, asAdmin: true),
+              child: const Text('Hapus Kampanye (Admin)'),
+            ),
+          ],
         ],
       ),
     );
@@ -281,11 +311,9 @@ class _GroupbuyDetailPageState extends State<GroupbuyDetailPage> {
 
   Widget _joinCard(Campaign c) {
     final user = _user;
-    final String? blocked = user == null
-        ? 'Login dulu buat ikut patungan.'
-        : !c.isOpen
+    final String? blocked = !c.isOpen
         ? 'Kampanye ini sudah ${c.statusLabel.toLowerCase()}, komitmen tidak bisa diubah lagi.'
-        : !user.isUmkm
+        : !(user?.isUmkm ?? false)
         ? 'Hanya akun UMKM yang bisa bergabung ke kampanye patungan.'
         : null;
     final mine = c.commitmentOf(user?.username);
@@ -297,7 +325,11 @@ class _GroupbuyDetailPageState extends State<GroupbuyDetailPage> {
           children: [
             const Text('Gabung patungan', style: _heading),
             const SizedBox(height: 10),
-            if (blocked != null)
+            if (user == null) ...[
+              const Text('Login dulu buat ikut patungan.', style: _body),
+              const SizedBox(height: 10),
+              FilledButton(onPressed: _login, child: const Text('Login')),
+            ] else if (blocked != null)
               Text(blocked, style: _body)
             else ...[
               TextField(
