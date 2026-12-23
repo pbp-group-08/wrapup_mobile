@@ -55,7 +55,7 @@ void main() {
     },
   );
 
-  testWidgets('WrapUpNavBar menyembunyikan tab Patungan untuk akun SUPPLIER', (
+  testWidgets('WrapUpNavBar menampilkan tab Kampanye untuk akun SUPPLIER', (
     tester,
   ) async {
     final supplierReq = CookieRequest()
@@ -75,6 +75,7 @@ void main() {
 
     expect(find.text('Katalog'), findsOneWidget);
     expect(find.text('Patungan'), findsNothing);
+    expect(find.text('Kampanye'), findsOneWidget);
     expect(find.text('Supplier'), findsOneWidget);
     expect(find.text('Kebutuhan'), findsOneWidget);
   });

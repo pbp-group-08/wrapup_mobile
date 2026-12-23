@@ -120,18 +120,23 @@ class CurrentUser {
   final int id;
   final String username;
   final String role;
+  final bool isAdmin;
 
   const CurrentUser({
     required this.id,
     required this.username,
     required this.role,
+    this.isAdmin = false,
   });
 
   bool get isUmkm => role == 'UMKM';
+
+  bool get isSupplier => role == 'SUPPLIER';
 
   factory CurrentUser.fromJson(Map<String, dynamic> json) => CurrentUser(
     id: json['id'] as int,
     username: json['username'] as String,
     role: (json['role'] ?? '').toString(),
+    isAdmin: json['is_admin'] == true || json['role'] == 'ADMIN',
   );
 }

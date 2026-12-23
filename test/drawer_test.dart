@@ -32,7 +32,7 @@ void main() {
     expect(SystemChrome.latestStyle?.statusBarIconBrightness, Brightness.dark);
   });
 
-  testWidgets('Akun SUPPLIER tidak melihat Patungan di drawer dan beranda', (
+  testWidgets('Akun SUPPLIER melihat Kampanye Produk Saya di drawer dan beranda', (
     tester,
   ) async {
     final supplierReq = CookieRequest()
@@ -40,13 +40,15 @@ void main() {
       ..jsonData = {'username': 'supplier_eco', 'role': 'SUPPLIER'};
 
     await tester.pumpWidget(_app(supplierReq, const Scaffold(body: AppDrawer())));
-    expect(find.text('Patungan Beli'), findsNothing);
+    expect(find.text('Patungan MOQ'), findsNothing);
+    expect(find.text('Kampanye Produk Saya'), findsOneWidget);
     expect(find.text('Katalog Produk'), findsOneWidget);
 
     await tester.pumpWidget(_app(supplierReq, const HomePage()));
     await tester.pump();
     expect(find.text('Patungan Beli'), findsNothing);
-    expect(find.text('Lihat Patungan'), findsNothing);
-    expect(find.text('Lihat Supplier'), findsOneWidget);
+    // Tombol utama dan kartu modul.
+    expect(find.text('Kampanye Produk Saya'), findsNWidgets(2));
+    expect(find.text('Lihat Katalog'), findsOneWidget);
   });
 }

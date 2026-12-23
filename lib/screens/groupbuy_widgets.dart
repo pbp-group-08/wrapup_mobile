@@ -152,7 +152,15 @@ class CampaignCard extends StatelessWidget {
   final Campaign campaign;
   final VoidCallback? onTap;
 
-  const CampaignCard({super.key, required this.campaign, this.onTap});
+  /// Tulisan tombol; supplier memakai "Lihat Detail" karena tidak bisa gabung.
+  final String actionLabel;
+
+  const CampaignCard({
+    super.key,
+    required this.campaign,
+    this.onTap,
+    this.actionLabel = 'Lihat & Gabung',
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -224,7 +232,7 @@ class CampaignCard extends StatelessWidget {
                 ),
               ),
               onPressed: onTap,
-              child: const Text('Lihat & Gabung'),
+              child: Text(actionLabel),
             ),
           ],
         ],

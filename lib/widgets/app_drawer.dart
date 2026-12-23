@@ -3,63 +3,21 @@ import 'package:flutter/services.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
-import '../screens/catalog_page.dart';
-import '../screens/groupbuy_page.dart';
 import '../screens/groupbuy_style.dart';
-import '../screens/home_page.dart';
 import '../screens/login_page.dart';
-import '../screens/needs_page.dart';
-import '../screens/reviews_page.dart';
-import '../screens/suppliers_page.dart';
 import 'wrapup_chrome.dart';
 
-/// Navigasi utama aplikasi. Halaman modul baru ditambahkan ke daftar [_items].
+/// Navigasi utama aplikasi. Halaman modul baru ditambahkan ke [moduleEntries].
 class AppDrawer extends StatelessWidget {
   const AppDrawer({super.key});
-
-  static final List<_DrawerItem> _items = [
-    _DrawerItem('Beranda', Icons.home_outlined, () => const HomePage()),
-    _DrawerItem(
-      'Patungan Beli',
-      Icons.groups_outlined,
-      () => const GroupbuyPage(),
-    ),
-    _DrawerItem(
-      'Katalog Produk',
-      Icons.inventory_2_outlined,
-      () => const CatalogPage(),
-    ),
-    _DrawerItem(
-      'Review & Rating',
-      Icons.star_outline,
-      () => const ReviewsPage(),
-    ),
-    _DrawerItem(
-      'Papan Kebutuhan',
-      Icons.campaign_outlined,
-      () => const NeedsPage(),
-    ),
-    _DrawerItem(
-      'Pemasok',
-      Icons.storefront_outlined,
-      () => const SuppliersPage(),
-    ),
-  ];
 
   @override
   Widget build(BuildContext context) {
     final request = context.read<CookieRequest>();
-    final hideGroupbuy = isSupplierSession(request);
-    final items = hideGroupbuy
-        ? _items.where((item) => item.title != 'Patungan Beli').toList()
-        : _items;
+    final items = moduleEntries(request);
     final account = request.loggedIn
-        ? _DrawerItem(
-            'Akun Saya',
-            Icons.person_outline,
-            () => const LoginPage(),
-          )
-        : _DrawerItem('Masuk / Daftar', Icons.login, () => const LoginPage());
+        ? MenuEntry('Akun Saya', Icons.person_outline, () => const LoginPage())
+        : MenuEntry('Masuk / Daftar', Icons.login, () => const LoginPage());
 
     return Theme(
       data: groupbuyTheme(context),
@@ -116,10 +74,7 @@ class AppDrawer extends StatelessWidget {
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  onTap: () => Navigator.pushReplacement(
-                    context,
-                    MaterialPageRoute(builder: (_) => item.builder()),
-                  ),
+                  onTap: () => openModule(context, item.builder()),
                 ),
             ],
           ),
@@ -127,12 +82,4 @@ class AppDrawer extends StatelessWidget {
       ),
     );
   }
-}
-
-class _DrawerItem {
-  final String title;
-  final IconData icon;
-  final Widget Function() builder;
-
-  const _DrawerItem(this.title, this.icon, this.builder);
 }

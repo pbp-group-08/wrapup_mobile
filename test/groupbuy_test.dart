@@ -270,7 +270,7 @@ void main() {
 
     await tester.pumpWidget(wrap(request, const GroupbuyPage()));
     await tester.pumpAndSettle();
-    expect(find.text('Tidak ada kampanye yang cocok'), findsOneWidget);
+    expect(find.text('Belum ada kampanye patungan'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Filter'));
     await tester.pumpAndSettle();
