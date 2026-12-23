@@ -1,4 +1,4 @@
-/// Ulasan pemasok dari endpoint /reviews/api/.
+/// Ulasan supplier dari endpoint /reviews/api/.
 class Review {
   final int id;
   final int supplierId;
@@ -23,7 +23,7 @@ class Review {
   factory Review.fromJson(Map<String, dynamic> json) => Review(
         id: json['id'] as int,
         supplierId: (json['supplier_id'] ?? json['supplier'] ?? 0) as int,
-        supplierName: json['supplier_name'] as String? ?? 'Pemasok',
+        supplierName: json['supplier_name'] as String? ?? 'Supplier',
         reviewerId: json['reviewer_id'] as int? ?? 0,
         reviewerName: json['reviewer'] as String? ??
             (json['reviewer_name'] as String? ?? 'Pengguna'),
@@ -91,7 +91,7 @@ class Review {
   }
 }
 
-/// Pemasok ringkas dari endpoint /suppliers/api/, dipakai untuk filter dan form ulasan.
+/// Supplier ringkas dari endpoint /suppliers/api/, dipakai untuk filter dan form ulasan.
 class SupplierOption {
   final int id;
   final String businessName;
@@ -101,7 +101,7 @@ class SupplierOption {
   factory SupplierOption.fromJson(Map<String, dynamic> json) => SupplierOption(
         id: json['id'] as int,
         businessName:
-            json['business_name'] as String? ?? 'Pemasok #${json['id']}',
+            json['business_name'] as String? ?? 'Supplier #${json['id']}',
       );
 
   @override
