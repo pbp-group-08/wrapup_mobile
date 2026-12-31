@@ -5,7 +5,9 @@ import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
 import '../config.dart';
+import '../services/session.dart';
 import '../widgets/app_drawer.dart';
+import '../widgets/wrapup_chrome.dart';
 import '../widgets/wrapup_sheets.dart';
 import 'home_page.dart';
 import 'supplier_profile_page.dart';
@@ -13,7 +15,10 @@ import 'suppliers_style.dart';
 
 // login and registration screen for umkm and supplier users
 class LoginPage extends StatefulWidget {
-  const LoginPage({super.key});
+  /// true: langsung tampil di mode daftar akun.
+  final bool register;
+
+  const LoginPage({super.key, this.register = false});
 
   @override
   State<LoginPage> createState() => _LoginPageState();
@@ -28,7 +33,7 @@ class _LoginPageState extends State<LoginPage> {
 
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
-  bool _isRegisterMode = false;
+  late bool _isRegisterMode = widget.register;
   bool _isLoading = false;
   String _selectedRole = 'UMKM';
 
@@ -124,11 +129,8 @@ class _LoginPageState extends State<LoginPage> {
               : 'Berhasil masuk sebagai $loggedUsername.',
           isError: false,
         );
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(builder: (_) => const HomePage()),
-          (_) => false,
-        );
+        sessionChanges.value++;
+        _leave();
       } else {
         showSupplierSnackBar(
           context,
@@ -150,6 +152,18 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
+  /// Kembali ke halaman yang membuka login, atau ke Beranda kalau tidak ada.
+  void _leave() {
+    if (Navigator.canPop(context)) {
+      Navigator.pop(context);
+    } else {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const HomePage()),
+      );
+    }
+  }
+
   Future<void> _handleLogout() async {
     if (_isLoading) return;
     final request = context.read<CookieRequest>();
@@ -164,11 +178,9 @@ class _LoginPageState extends State<LoginPage> {
         'Berhasil keluar dari akun.',
         isError: false,
       );
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(builder: (_) => const HomePage()),
-        (_) => false,
-      );
+      sessionChanges.value++;
+      // Sama seperti web: kembali ke halaman login, dengan Beranda di bawahnya.
+      openModule(context, const LoginPage());
     } catch (e) {
       if (!mounted) return;
       showSupplierSnackBar(context, 'Gagal keluar: $e', isError: true);
@@ -193,7 +205,7 @@ class _LoginPageState extends State<LoginPage> {
       options: const ['UMKM', 'SUPPLIER'],
       labelOf: (role) => role == 'SUPPLIER' ? 'Supplier' : 'UMKM',
       subtitleOf: (role) => role == 'SUPPLIER'
-          ? 'Pemasok kemasan ramah lingkungan'
+          ? 'Penjual kemasan ramah lingkungan'
           : 'Pelaku usaha kecil atau pembeli patungan',
       selected: _selectedRole,
     );
@@ -242,11 +254,8 @@ class _LoginPageState extends State<LoginPage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     SupplierBackRow(
-                      label: 'Beranda',
-                      onTap: () => Navigator.pushReplacement(
-                        context,
-                        MaterialPageRoute(builder: (_) => const HomePage()),
-                      ),
+                      label: 'Kembali',
+                      onTap: _leave,
                     ),
                     const SizedBox(height: 6),
                     Text(

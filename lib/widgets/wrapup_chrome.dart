@@ -562,7 +562,7 @@ class WrapUpNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final request = context.read<CookieRequest>();
+    final request = context.watch<CookieRequest>();
 
     Widget item(
       WrapUpTab tab,

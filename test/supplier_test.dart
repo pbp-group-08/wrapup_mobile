@@ -479,7 +479,7 @@ void main() {
     );
 
     testWidgets(
-      'LoginPage membersihkan back stack setelah login',
+      'LoginPage kembali ke halaman asal setelah login',
       (tester) async {
         final loginReq = FakeSupplierRequest({
           '/auth/api/login/': (_) => {
@@ -522,17 +522,14 @@ void main() {
         await tester.tap(loginBtn);
         await tester.pumpAndSettle();
 
-        expect(find.byType(HomePage), findsOneWidget);
-        expect(find.text('Halaman Lama'), findsNothing);
-        expect(
-          Navigator.canPop(tester.element(find.byType(HomePage))),
-          isFalse,
-        );
+        expect(find.byType(LoginPage), findsNothing);
+        expect(find.byType(HomePage), findsNothing);
+        expect(find.text('Halaman Lama'), findsOneWidget);
       },
     );
 
     testWidgets(
-      'LoginPage membersihkan back stack setelah logout',
+      'Setelah logout tampil form login dengan Beranda di bawahnya',
       (tester) async {
         final logoutReq = FakeSupplierRequest(
           {},
@@ -567,9 +564,13 @@ void main() {
         await tester.tap(find.text('Keluar'));
         await tester.pumpAndSettle();
 
+        expect(logoutReq.loggedIn, isFalse);
+        expect(find.byKey(const ValueKey('auth_password')), findsOneWidget);
+
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
         expect(find.byType(HomePage), findsOneWidget);
         expect(find.text('Halaman Lama'), findsNothing);
-        expect(logoutReq.loggedIn, isFalse);
         expect(
           Navigator.canPop(tester.element(find.byType(HomePage))),
           isFalse,

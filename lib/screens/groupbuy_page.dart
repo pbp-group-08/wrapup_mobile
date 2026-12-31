@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../models/campaign.dart';
 import '../services/groupbuy_api.dart';
+import '../services/materials.dart';
 import '../widgets/wrapup_sheets.dart';
 import '../widgets/wrapup_chrome.dart';
 import 'groupbuy_filter_sheet.dart';
@@ -31,7 +32,7 @@ class GroupbuyPage extends StatefulWidget {
 class _GroupbuyPageState extends State<GroupbuyPage> {
   late final GroupbuyApi _api = GroupbuyApi(context.read<CookieRequest>());
   late final _search = TextEditingController(text: widget.initialQuery);
-  late final _materials = _api.materials();
+  late final _materials = fetchMaterials(context.read<CookieRequest>());
 
   CurrentUser? _user;
   bool _userLoaded = false;
@@ -47,6 +48,10 @@ class _GroupbuyPageState extends State<GroupbuyPage> {
       return;
     }
     _campaigns = _load();
+    _loadUser();
+  }
+
+  void _loadUser() {
     _api
         .currentUser()
         .then((user) {
@@ -104,6 +109,8 @@ class _GroupbuyPageState extends State<GroupbuyPage> {
   }
 
   Future<void> _refresh() async {
+    // Pengguna bisa baru saja login, misalnya dari halaman detail.
+    _loadUser();
     final next = _load();
     // Blok {} supaya callback setState tidak mengembalikan Future (setState menolaknya).
     setState(() {
@@ -139,7 +146,7 @@ class _GroupbuyPageState extends State<GroupbuyPage> {
   @override
   Widget build(BuildContext context) {
     // Supplier tidak bisa gabung patungan, jadi halamannya khusus kampanye produknya sendiri.
-    if (isSupplierSession(context.read<CookieRequest>())) {
+    if (isSupplierSession(context.watch<CookieRequest>())) {
       return const SupplierCampaignsPage();
     }
 
@@ -152,6 +159,7 @@ class _GroupbuyPageState extends State<GroupbuyPage> {
             username: _user?.username,
             showName: true,
             loaded: _userLoaded,
+            onAfterLogin: _refresh,
           ),
           bottomNavigationBar: const GroupbuyNavBar(atList: true),
           // Slotnya selalu terisi: kalau null lalu muncul, Scaffold memutar dan

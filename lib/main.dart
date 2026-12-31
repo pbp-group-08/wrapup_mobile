@@ -30,10 +30,23 @@ class WrapUpApp extends StatelessWidget {
       theme: buildWrapUpTheme(),
       home: const HomePage(),
     );
+    void Function() listen(InheritedContext<CookieRequest?> e, CookieRequest _) {
+      sessionChanges.addListener(e.markNeedsNotifyDependents);
+      return () => sessionChanges.removeListener(e.markNeedsNotifyDependents);
+    }
+
     final existing = request;
     if (existing != null) {
-      return Provider<CookieRequest>.value(value: existing, child: app);
+      return InheritedProvider<CookieRequest>.value(
+        value: existing,
+        startListening: listen,
+        child: app,
+      );
     }
-    return Provider<CookieRequest>(create: (_) => CookieRequest(), child: app);
+    return InheritedProvider<CookieRequest>(
+      create: (_) => CookieRequest(),
+      startListening: listen,
+      child: app,
+    );
   }
 }

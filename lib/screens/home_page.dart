@@ -27,7 +27,7 @@ class HomePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final request = context.read<CookieRequest>();
+    final request = context.watch<CookieRequest>();
     final username = request.loggedIn
         ? request.jsonData['username']?.toString() ?? ''
         : null;
@@ -116,7 +116,7 @@ class HomePage extends StatelessWidget {
                         onPressed: () => _open(
                           context,
                           username == null
-                              ? const CatalogPage()
+                              ? const LoginPage(register: true)
                               : groupbuyHome(request),
                         ),
                         child: Text(
@@ -407,7 +407,7 @@ class _Modules extends StatelessWidget {
           ),
           card(
             'Supplier',
-            'Lihat profil dan status verifikasi pemasok.',
+            'Lihat profil dan status verifikasi supplier.',
             'tab-supplier',
             const SuppliersPage(),
           ),

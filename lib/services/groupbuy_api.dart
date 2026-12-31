@@ -4,7 +4,6 @@ import 'package:pbp_django_auth/pbp_django_auth.dart';
 
 import '../config.dart';
 import '../models/campaign.dart';
-import '../models/product.dart';
 
 /// Pesan error dari web service, siap ditampilkan ke pengguna.
 class ApiException implements Exception {
@@ -91,21 +90,6 @@ class GroupbuyApi {
       for (final item in response['results'] as List)
         Campaign.fromJson(item as Map<String, dynamic>),
     ];
-  }
-
-  /// Material dari server, sama dengan pilihan filter di web. Daftar bawaan aplikasi
-  /// dipakai kalau server tidak bisa dihubungi.
-  Future<List<MaterialOption>> materials() async {
-    try {
-      final response = await _get('/mock-api/materials/');
-      final results = [
-        for (final item in response['results'] as List)
-          MaterialOption(id: item['id'] as int, name: item['name'] as String),
-      ];
-      return results.isEmpty ? MaterialOption.defaults : results;
-    } catch (_) {
-      return MaterialOption.defaults;
-    }
   }
 
   Future<Campaign> campaign(int id) async =>

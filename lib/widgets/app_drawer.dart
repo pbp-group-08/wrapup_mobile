@@ -13,7 +13,7 @@ class AppDrawer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final request = context.read<CookieRequest>();
+    final request = context.watch<CookieRequest>();
     final items = moduleEntries(request);
     final account = request.loggedIn
         ? MenuEntry('Akun Saya', Icons.person_outline, () => const LoginPage())

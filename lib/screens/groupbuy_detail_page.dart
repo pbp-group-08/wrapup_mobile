@@ -175,6 +175,7 @@ class _GroupbuyDetailPageState extends State<GroupbuyDetailPage> {
             context,
             username: _user?.username,
             loaded: c != null,
+            onAfterLogin: _load,
           ),
           bottomNavigationBar: const GroupbuyNavBar(),
           body: _error != null
