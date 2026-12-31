@@ -6,8 +6,10 @@ import 'package:provider/provider.dart';
 
 import '../config.dart';
 import '../models/need.dart';
+import '../services/regions.dart';
 import '../widgets/app_drawer.dart';
 import '../widgets/need_ui.dart';
+import '../widgets/wrapup_sheets.dart';
 
 /// Halaman form untuk membuat kebutuhan baru atau mengedit kebutuhan yang sudah ada.
 class NeedFormPage extends StatefulWidget {
@@ -33,6 +35,11 @@ class _NeedFormPageState extends State<NeedFormPage> {
 
   bool _isLoading = false;
 
+  // Pilihan wilayah: null = masih dimuat, kosong = gagal dimuat (diisi manual).
+  List<Region>? _provinces;
+  List<Region>? _cities = const [];
+  String? _provinceCode;
+
   @override
   void initState() {
     super.initState();
@@ -45,6 +52,79 @@ class _NeedFormPageState extends State<NeedFormPage> {
     _provinceController = TextEditingController(text: n?.province ?? '');
     _cityController = TextEditingController(text: n?.city ?? '');
     _descriptionController = TextEditingController(text: n?.description ?? '');
+    _loadProvinces();
+  }
+
+  Future<void> _loadProvinces() async {
+    final provinces = await fetchProvinces(context.read<CookieRequest>());
+    if (!mounted) return;
+    setState(() => _provinces = provinces);
+    // Mode edit: siapkan pilihan kota untuk provinsi yang sudah tersimpan.
+    for (final province in provinces) {
+      if (province.name == _provinceController.text) {
+        await _loadCities(province.code);
+      }
+    }
+  }
+
+  Future<void> _loadCities(String provinceCode) async {
+    setState(() {
+      _provinceCode = provinceCode;
+      _cities = null;
+    });
+    final cities = await fetchCities(
+      context.read<CookieRequest>(),
+      provinceCode,
+    );
+    // Provinsi bisa sudah diganti lagi selagi menunggu.
+    if (!mounted || _provinceCode != provinceCode) return;
+    setState(() => _cities = cities);
+  }
+
+  Future<Region?> _pickRegion(
+    String title,
+    List<Region> options,
+    TextEditingController controller,
+  ) {
+    FocusScope.of(context).unfocus();
+    return showPickerSheet<Region>(
+      context,
+      title: title,
+      options: options,
+      labelOf: (region) => region.name,
+      selected: options.where((r) => r.name == controller.text).firstOrNull,
+    );
+  }
+
+  Future<void> _pickProvince() async {
+    final provinces = _provinces;
+    if (provinces == null) return;
+    final picked = await _pickRegion(
+      'Pilih provinsi',
+      provinces,
+      _provinceController,
+    );
+    if (picked == null || !mounted) return;
+    if (picked.name != _provinceController.text) {
+      _provinceController.text = picked.name;
+      _cityController.clear();
+    }
+    if (picked.code != _provinceCode) await _loadCities(picked.code);
+  }
+
+  Future<void> _pickCity() async {
+    if (_provinceCode == null) {
+      showNeedSnackBar(context, 'Pilih provinsi dulu.', isError: true);
+      return;
+    }
+    final cities = _cities;
+    if (cities == null) return;
+    final picked = await _pickRegion(
+      'Pilih kota / kabupaten',
+      cities,
+      _cityController,
+    );
+    if (picked != null && mounted) _cityController.text = picked.name;
   }
 
   @override
@@ -150,6 +230,7 @@ class _NeedFormPageState extends State<NeedFormPage> {
     required String? Function(String?) validator,
     TextInputType? keyboardType,
     int maxLines = 1,
+    VoidCallback? onPick,
   }) {
     final radius = BorderRadius.circular(maxLines > 1 ? 18 : 999);
     return Column(
@@ -169,9 +250,19 @@ class _NeedFormPageState extends State<NeedFormPage> {
           controller: controller,
           keyboardType: keyboardType,
           maxLines: maxLines,
+          // Dengan onPick, isian dipilih dari daftar, bukan diketik.
+          readOnly: onPick != null,
+          onTap: onPick,
           style: const TextStyle(fontSize: 13, color: NeedUiColors.ink),
           decoration: InputDecoration(
             hintText: hint,
+            suffixIcon: onPick == null
+                ? null
+                : const Icon(
+                    Icons.unfold_more,
+                    size: 20,
+                    color: NeedUiColors.ink,
+                  ),
             hintStyle: const TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w500,
@@ -209,6 +300,12 @@ class _NeedFormPageState extends State<NeedFormPage> {
     final username = request.loggedIn
         ? request.jsonData['username']?.toString() ?? ''
         : null;
+    final provinces = _provinces;
+    final cities = _cities;
+    final typeProvince = provinces != null && provinces.isEmpty;
+    final typeCity =
+        typeProvince ||
+        (_provinceCode != null && cities != null && cities.isEmpty);
     final pageTitle = widget.isEdit ? 'Edit Kebutuhan' : 'Posting Kebutuhan';
 
     return Theme(
@@ -289,7 +386,12 @@ class _NeedFormPageState extends State<NeedFormPage> {
                         _buildLabeledField(
                           label: 'Provinsi *',
                           controller: _provinceController,
-                          hint: 'Contoh: Jawa Barat',
+                          hint: provinces == null
+                              ? 'Memuat provinsi...'
+                              : typeProvince
+                              ? 'Contoh: Jawa Barat'
+                              : 'Pilih provinsi',
+                          onPick: typeProvince ? null : _pickProvince,
                           validator: (val) {
                             if (val == null || val.trim().isEmpty) {
                               return 'Provinsi wajib diisi';
@@ -301,7 +403,12 @@ class _NeedFormPageState extends State<NeedFormPage> {
                         _buildLabeledField(
                           label: 'Kota / Kabupaten *',
                           controller: _cityController,
-                          hint: 'Contoh: Bandung',
+                          hint: cities == null
+                              ? 'Memuat kota / kabupaten...'
+                              : typeCity
+                              ? 'Contoh: Bandung'
+                              : 'Pilih kota / kabupaten',
+                          onPick: typeCity ? null : _pickCity,
                           validator: (val) {
                             if (val == null || val.trim().isEmpty) {
                               return 'Kota/Kabupaten wajib diisi';

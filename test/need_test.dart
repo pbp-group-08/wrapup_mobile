@@ -169,7 +169,7 @@ void main() {
     );
 
     testWidgets(
-      'NeedsPage menampilkan header dan menyembunyikan FAB saat belum login',
+      'NeedsPage menampilkan header dan tombol Login untuk Posting saat belum login',
       (tester) async {
         await tester.pumpWidget(
           Provider(
@@ -185,7 +185,8 @@ void main() {
           find.text('Cari kemasan yang belum ada di katalog?'),
           findsOneWidget,
         );
-        expect(find.byType(FloatingActionButton), findsNothing);
+        expect(find.text('Login untuk Posting'), findsOneWidget);
+        expect(find.text('Posting Kebutuhan'), findsNothing);
       },
     );
 

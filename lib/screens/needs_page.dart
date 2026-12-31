@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../config.dart';
 import '../models/need.dart';
+import '../services/regions.dart';
 import '../widgets/app_drawer.dart';
 import '../widgets/need_ui.dart';
 import '../widgets/wrapup_chrome.dart';
@@ -28,6 +29,45 @@ class _NeedsPageState extends State<NeedsPage> {
   final TextEditingController _searchController = TextEditingController();
   String _selectedStatus = 'ALL'; // ALL, OPEN, FULFILLED
   bool _onlyMine = false;
+  String? _province; // null = semua wilayah
+
+  bool get _hasFilter =>
+      _searchController.text.trim().isNotEmpty ||
+      _selectedStatus != 'ALL' ||
+      _onlyMine ||
+      _province != null;
+
+  void _resetFilters() {
+    _searchController.clear();
+    _selectedStatus = 'ALL';
+    _onlyMine = false;
+    _province = null;
+    _refresh();
+  }
+
+  Future<void> _pickProvince() async {
+    const all = 'Semua wilayah';
+    final provinces = await fetchProvinces(context.read<CookieRequest>());
+    if (!mounted) return;
+    if (provinces.isEmpty) {
+      showNeedSnackBar(
+        context,
+        'Daftar provinsi belum bisa dimuat. Coba lagi nanti.',
+        isError: true,
+      );
+      return;
+    }
+    final picked = await showPickerSheet<String>(
+      context,
+      title: 'Pilih provinsi',
+      options: [all, for (final province in provinces) province.name],
+      labelOf: (name) => name,
+      selected: _province ?? all,
+    );
+    if (picked == null || !mounted) return;
+    _province = picked == all ? null : picked;
+    _refresh();
+  }
 
   @override
   void initState() {
@@ -56,6 +96,9 @@ class _NeedsPageState extends State<NeedsPage> {
     if (_onlyMine) {
       params.add('mine=1');
     }
+    if (_province != null) {
+      params.add('province=${Uri.encodeQueryComponent(_province!)}');
+    }
 
     final queryString = params.isNotEmpty ? '?${params.join('&')}' : '';
     final url = apiUrl('/needs/api/needs/$queryString');
@@ -81,27 +124,22 @@ class _NeedsPageState extends State<NeedsPage> {
     _refresh();
   }
 
+  /// Hanya akun UMKM yang bisa posting; server juga menolaknya.
+  bool _canCreateNeed(CookieRequest request) =>
+      request.loggedIn &&
+      !isSupplierSession(request) &&
+      !isAdminSession(request);
+
   void _handleCreateNeed() async {
     final request = context.read<CookieRequest>();
     if (!request.loggedIn) {
-      final shouldLogin = await showConfirmSheet(
+      await Navigator.push(
         context,
-        title: 'Perlu Masuk',
-        message:
-            'Anda harus masuk terlebih dahulu untuk memposting kebutuhan kemasan baru.',
-        confirmLabel: 'Masuk',
-        cancelLabel: 'Batal',
-        danger: false,
+        MaterialPageRoute(builder: (_) => const LoginPage()),
       );
-
-      if (shouldLogin && mounted) {
-        await Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const LoginPage()),
-        );
-        _refresh();
-      }
-      return;
+      if (!mounted) return;
+      _refresh();
+      if (!_canCreateNeed(request)) return;
     }
 
     final created = await Navigator.push<bool>(
@@ -117,7 +155,7 @@ class _NeedsPageState extends State<NeedsPage> {
   Widget build(BuildContext context) {
     final request = context.watch<CookieRequest>();
     final isLoggedIn = request.loggedIn;
-    final canCreateNeed = isLoggedIn && !isSupplierSession(request);
+    final canCreateNeed = _canCreateNeed(request);
     final username =
         isLoggedIn ? request.jsonData['username']?.toString() ?? '' : null;
 
@@ -164,17 +202,29 @@ class _NeedsPageState extends State<NeedsPage> {
                         onRetry: _refresh,
                       )
                     else if (needs.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 32),
-                        child: Center(
-                          child: Text(
-                            'Belum ada kebutuhan yang diposting.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: NeedUiColors.muted,
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 32),
+                        child: Column(
+                          children: [
+                            Text(
+                              _hasFilter
+                                  ? 'Tidak ada kebutuhan yang cocok dengan filter.'
+                                  : 'Belum ada kebutuhan yang diposting.',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: NeedUiColors.muted,
+                              ),
                             ),
-                          ),
+                            if (_hasFilter) ...[
+                              const SizedBox(height: 12),
+                              NeedPillButton(
+                                label: 'Reset filter',
+                                variant: NeedButtonVariant.outline,
+                                onPressed: _resetFilters,
+                              ),
+                            ],
+                          ],
                         ),
                       )
                     else
@@ -203,16 +253,16 @@ class _NeedsPageState extends State<NeedsPage> {
               },
             ),
           ),
-          floatingActionButton: canCreateNeed
+          floatingActionButton: canCreateNeed || !isLoggedIn
               ? FloatingActionButton.extended(
                   onPressed: _handleCreateNeed,
                   backgroundColor: NeedUiColors.ink,
                   foregroundColor: Colors.white,
                   shape: const StadiumBorder(),
-                  icon: const Icon(Icons.add),
-                  label: const Text(
-                    'Posting Kebutuhan',
-                    style: TextStyle(fontWeight: FontWeight.w800),
+                  icon: Icon(isLoggedIn ? Icons.add : Icons.login),
+                  label: Text(
+                    isLoggedIn ? 'Posting Kebutuhan' : 'Login untuk Posting',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                 )
               : null,
@@ -342,14 +392,15 @@ class _NeedsPageState extends State<NeedsPage> {
         children: [
           _FilterPill(
             label: 'Semua',
-            selected: _selectedStatus == 'ALL' && !_onlyMine,
-            onTap: () {
-              setState(() {
-                _selectedStatus = 'ALL';
-                _onlyMine = false;
-              });
-              _refresh();
-            },
+            selected: !_hasFilter,
+            onTap: _resetFilters,
+          ),
+          const SizedBox(width: 8),
+          _FilterPill(
+            label: _province ?? 'Semua wilayah',
+            icon: Icons.keyboard_arrow_down,
+            selected: _province != null,
+            onTap: _pickProvince,
           ),
           const SizedBox(width: 8),
           _FilterPill(
@@ -417,17 +468,20 @@ class _NeedsPageState extends State<NeedsPage> {
 
 class _FilterPill extends StatelessWidget {
   final String label;
+  final IconData? icon;
   final bool selected;
   final VoidCallback onTap;
 
   const _FilterPill({
     required this.label,
+    this.icon,
     required this.selected,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
+    final color = selected ? Colors.white : NeedUiColors.ink;
     return InkWell(
       borderRadius: BorderRadius.circular(999),
       onTap: onTap,
@@ -440,13 +494,22 @@ class _FilterPill extends StatelessWidget {
               ? null
               : Border.all(color: NeedUiColors.chipBorder, width: 1),
         ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            color: selected ? Colors.white : NeedUiColors.ink,
-          ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: color,
+              ),
+            ),
+            if (icon != null) ...[
+              const SizedBox(width: 2),
+              Icon(icon, size: 16, color: color),
+            ],
+          ],
         ),
       ),
     );

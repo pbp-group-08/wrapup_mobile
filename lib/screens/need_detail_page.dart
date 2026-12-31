@@ -8,7 +8,9 @@ import '../config.dart';
 import '../models/need.dart';
 import '../widgets/app_drawer.dart';
 import '../widgets/need_ui.dart';
+import '../widgets/wrapup_chrome.dart';
 import '../widgets/wrapup_sheets.dart';
+import 'login_page.dart';
 import 'need_form_page.dart';
 
 /// Halaman detail untuk melihat informasi lengkap satu kebutuhan kemasan
@@ -134,12 +136,22 @@ class _NeedDetailPageState extends State<NeedDetailPage> {
     }
   }
 
-  Future<void> _handleDelete(Need need) async {
+  Future<void> _login() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const LoginPage()),
+    );
+    _hasChanges = true;
+    if (mounted) await _refresh();
+  }
+
+  Future<void> _handleDelete(Need need, {required bool isAuthor}) async {
     final confirm = await showConfirmSheet(
       context,
       title: 'Hapus Kebutuhan',
-      message:
-          'Apakah Anda yakin ingin menghapus kebutuhan ini? Tindakan ini tidak dapat dibatalkan.',
+      message: isAuthor
+          ? 'Apakah Anda yakin ingin menghapus kebutuhan ini? Tindakan ini tidak dapat dibatalkan.'
+          : 'Kebutuhan dari ${need.author} akan dihapus. Tindakan ini tidak dapat dibatalkan.',
       confirmLabel: 'Hapus Kebutuhan',
       cancelLabel: 'Batal',
       danger: true,
@@ -412,10 +424,23 @@ class _NeedDetailPageState extends State<NeedDetailPage> {
                               variant: NeedButtonVariant.danger,
                               onPressed: _isActionLoading
                                   ? null
-                                  : () => _handleDelete(need),
+                                  : () => _handleDelete(need, isAuthor: true),
                             ),
                           ),
                         ],
+                      ),
+                    ] else if (isAdminSession(request)) ...[
+                      NeedPillButton(
+                        label: 'Hapus Kebutuhan (Admin)',
+                        variant: NeedButtonVariant.danger,
+                        isLoading: _isActionLoading,
+                        onPressed: () => _handleDelete(need, isAuthor: false),
+                      ),
+                    ] else if (!request.loggedIn && !need.isFulfilled) ...[
+                      NeedPillButton(
+                        label: 'Login untuk Merespons',
+                        variant: NeedButtonVariant.dark,
+                        onPressed: _login,
                       ),
                     ] else ...[
                       Container(
