@@ -122,7 +122,7 @@ class _SuppliersPageState extends State<SuppliersPage> {
 
   @override
   Widget build(BuildContext context) {
-    final request = context.read<CookieRequest>();
+    final request = context.watch<CookieRequest>();
     final activeUsername = request.loggedIn
         ? request.jsonData['username']?.toString()
         : null;
@@ -271,7 +271,7 @@ class _SuppliersPageState extends State<SuppliersPage> {
                     else if (snapshot.hasError)
                       _StatusMessage(
                         icon: Icons.cloud_off,
-                        text: 'Gagal memuat daftar pemasok.\n${snapshot.error}',
+                        text: 'Gagal memuat daftar supplier.\n${snapshot.error}',
                         onRetry: _refresh,
                       )
                     else if (suppliers.isEmpty)

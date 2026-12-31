@@ -8,14 +8,20 @@ import 'groupbuy_page.dart';
 import 'groupbuy_style.dart';
 import 'needs_page.dart';
 import 'reviews_page.dart';
+import 'supplier_verification_page.dart';
 
 /// Menu khusus admin. Tiap baris membuka halaman modulnya; tombol admin (misalnya Hapus)
 /// ada di halaman itu. Izinnya tetap diperiksa server.
 class AdminPage extends StatelessWidget {
   const AdminPage({super.key});
 
-  // Halaman Verifikasi Supplier ditambahkan di sini setelah tersedia di modul Supplier.
   static final List<(String, String, IconData, Widget Function())> _items = [
+    (
+      'Verifikasi Supplier',
+      'Beri atau cabut tanda terverifikasi',
+      Icons.verified_outlined,
+      () => const SupplierVerificationPage(),
+    ),
     (
       'Kelola Ulasan',
       'Lihat dan hapus ulasan',
