@@ -192,11 +192,13 @@ PreferredSizeWidget groupbuyAppBar(
   required String? username,
   bool showName = false,
   bool loaded = true,
+  VoidCallback? onAfterLogin,
 }) => wrapUpAppBar(
   context,
   username: username,
   showName: showName,
   loaded: loaded,
+  onAfterLogin: onAfterLogin,
 );
 
 /// Tab bar bawah sesuai Figma. Mendelegasikan ke [WrapUpNavBar] bersama.

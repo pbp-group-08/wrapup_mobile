@@ -53,6 +53,7 @@ Future<GroupbuyFilter?> showGroupbuyFilter(
   BuildContext context, {
   required GroupbuyFilter initial,
   required bool showMine,
+  required Future<List<MaterialOption>> materials,
   required Future<int> Function(GroupbuyFilter) count,
 }) {
   return showModalBottomSheet<GroupbuyFilter>(
@@ -60,19 +61,25 @@ Future<GroupbuyFilter?> showGroupbuyFilter(
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.white,
-    builder: (_) =>
-        _FilterSheet(initial: initial, showMine: showMine, count: count),
+    builder: (_) => _FilterSheet(
+      initial: initial,
+      showMine: showMine,
+      materials: materials,
+      count: count,
+    ),
   );
 }
 
 class _FilterSheet extends StatefulWidget {
   final GroupbuyFilter initial;
   final bool showMine;
+  final Future<List<MaterialOption>> materials;
   final Future<int> Function(GroupbuyFilter) count;
 
   const _FilterSheet({
     required this.initial,
     required this.showMine,
+    required this.materials,
     required this.count,
   });
 
@@ -165,19 +172,22 @@ class _FilterSheetState extends State<_FilterSheet> {
               ),
           ]),
           const Text('Material', style: heading),
-          chips([
-            GroupbuyChip(
-              label: 'Semua',
-              selected: _filter.materialId == null,
-              onTap: () => _set(_filter.withMaterial(null)),
-            ),
-            for (final material in MaterialOption.defaults)
+          FutureBuilder<List<MaterialOption>>(
+            future: widget.materials,
+            builder: (_, snapshot) => chips([
               GroupbuyChip(
-                label: material.name,
-                selected: _filter.materialId == material.id,
-                onTap: () => _set(_filter.withMaterial(material.id)),
+                label: 'Semua',
+                selected: _filter.materialId == null,
+                onTap: () => _set(_filter.withMaterial(null)),
               ),
-          ]),
+              for (final material in snapshot.data ?? const <MaterialOption>[])
+                GroupbuyChip(
+                  label: material.name,
+                  selected: _filter.materialId == material.id,
+                  onTap: () => _set(_filter.withMaterial(material.id)),
+                ),
+            ]),
+          ),
           toggle(
             'Food grade',
             _filter.foodGrade,

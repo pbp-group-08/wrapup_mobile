@@ -4,11 +4,13 @@ import 'package:provider/provider.dart';
 
 import '../config.dart';
 import '../models/product.dart';
+import '../models/supplier.dart';
 import '../widgets/app_drawer.dart';
 import '../widgets/wrapup_sheets.dart';
 import 'catalog_style.dart';
 import 'product_detail_page.dart';
 import 'product_form_page.dart';
+import 'supplier_profile_page.dart';
 
 /// Halaman daftar katalog produk kemasan dari `/catalog/api/products/`.
 class CatalogPage extends StatefulWidget {
@@ -24,9 +26,13 @@ class _CatalogPageState extends State<CatalogPage> {
   List<Product> _products = [];
   int? _currentSupplierId;
   bool _isLoading = true;
+  bool _isOpeningForm = false;
   String? _errorMessage;
   String _searchQuery = '';
   String _selectedMaterial = 'Semua';
+
+  /// null: semua jenis material. Disaring server, sama dengan filter di web.
+  bool? _foodGrade;
 
   @override
   void initState() {
@@ -90,7 +96,11 @@ class _CatalogPageState extends State<CatalogPage> {
     });
 
     try {
-      final resultsFuture = request.get(apiUrl('/catalog/api/products/'));
+      final resultsFuture = request.get(
+        apiUrl(
+          '/catalog/api/products/${_foodGrade == null ? '' : '?food_grade=$_foodGrade'}',
+        ),
+      );
       await _fetchCurrentSupplierId(request);
       final response = await resultsFuture;
       if (!mounted) return;
@@ -168,7 +178,9 @@ class _CatalogPageState extends State<CatalogPage> {
   }
 
   bool get _hasActiveFilters =>
-      _searchQuery.trim().isNotEmpty || _selectedMaterial != 'Semua';
+      _searchQuery.trim().isNotEmpty ||
+      _selectedMaterial != 'Semua' ||
+      _foodGrade != null;
 
   void _resetFilters() {
     _searchController.clear();
@@ -176,9 +188,48 @@ class _CatalogPageState extends State<CatalogPage> {
       _searchQuery = '';
       _selectedMaterial = 'Semua';
     });
+    if (_foodGrade != null) _setFoodGrade(null);
+  }
+
+  void _setFoodGrade(bool? value) {
+    _foodGrade = value;
+    _fetchProducts();
+  }
+
+  /// Produk hanya bisa ditambah kalau profil supplier sudah lengkap.
+  Future<bool> _hasCompleteProfile() async {
+    final request = context.read<CookieRequest>();
+    try {
+      final response = await request.get(apiUrl('/suppliers/api/profile/'));
+      if (response is! Map || response['id'] == null) {
+        // Selain "belum dibuat", biarkan server yang memeriksa saat produk disimpan.
+        final error = (response is Map ? response['error'] : null)?.toString();
+        return !(error ?? '').contains('belum dibuat');
+      }
+      return Supplier.fromJson(Map<String, dynamic>.from(response)).isComplete;
+    } catch (_) {
+      return true;
+    }
   }
 
   Future<void> _openCreateForm() async {
+    if (_isOpeningForm) return;
+    _isOpeningForm = true;
+    final complete = await _hasCompleteProfile();
+    _isOpeningForm = false;
+    if (!mounted) return;
+    if (!complete) {
+      showCatalogSnackBar(
+        context,
+        'Lengkapi profil supplier dulu sebelum menambah produk.',
+        isError: true,
+      );
+      final saved = await Navigator.push<Object?>(
+        context,
+        MaterialPageRoute(builder: (_) => const SupplierProfilePage()),
+      );
+      if (saved != true || !mounted) return;
+    }
     final created = await Navigator.push<bool>(
       context,
       MaterialPageRoute(builder: (_) => const ProductFormPage()),
@@ -311,6 +362,26 @@ class _CatalogPageState extends State<CatalogPage> {
                   ),
                 ),
                 Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final (label, value) in const [
+                        ('Food grade', true),
+                        ('Non food grade', false),
+                      ])
+                        CatalogChip(
+                          label: label,
+                          selected: _foodGrade == value,
+                          onTap: () => _setFoodGrade(
+                            _foodGrade == value ? null : value,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
                   child: Row(
                     children: [
@@ -350,7 +421,7 @@ class _CatalogPageState extends State<CatalogPage> {
                 else if (filtered.isEmpty)
                   _StatusBlock(
                     icon: Icons.inventory_2_outlined,
-                    text: _products.isEmpty
+                    text: !_hasActiveFilters
                         ? 'Belum ada produk di katalog.'
                         : 'Tidak ada produk yang cocok dengan filter.',
                     buttonLabel: _hasActiveFilters ? 'Reset Filter' : 'Muat Ulang',

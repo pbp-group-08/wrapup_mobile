@@ -10,7 +10,10 @@ import 'groupbuy_widgets.dart';
 /// Form buat kampanye. Target kampanye selalu MOQ produk; komitmen pembuat harus di bawahnya.
 /// Hasil `Navigator.pop`: kampanye yang baru dibuat.
 class GroupbuyFormPage extends StatefulWidget {
-  const GroupbuyFormPage({super.key});
+  /// Produk yang langsung terpilih, misalnya dari detail katalog.
+  final int? initialProductId;
+
+  const GroupbuyFormPage({super.key, this.initialProductId});
 
   @override
   State<GroupbuyFormPage> createState() => _GroupbuyFormPageState();
@@ -36,7 +39,7 @@ class _GroupbuyFormPageState extends State<GroupbuyFormPage> {
     super.initState();
     // context.read tidak boleh dipanggil di build, jadi API dibuat di sini.
     _api = GroupbuyApi(context.read<CookieRequest>());
-    _products = _api.products();
+    _products = _loadProducts();
     _api
         .currentUser()
         .then((user) {
@@ -49,6 +52,14 @@ class _GroupbuyFormPageState extends State<GroupbuyFormPage> {
   void dispose() {
     _qty.dispose();
     super.dispose();
+  }
+
+  Future<List<ProductOption>> _loadProducts() async {
+    final products = await _api.products();
+    for (final product in products) {
+      if (product.id == widget.initialProductId) _product ??= product;
+    }
+    return products;
   }
 
   Future<void> _pickDeadline() async {
@@ -99,7 +110,7 @@ class _GroupbuyFormPageState extends State<GroupbuyFormPage> {
                 icon: Icons.cloud_off,
                 text: 'Gagal memuat produk.\n${snapshot.error}',
                 onRetry: () async => setState(() {
-                  _products = _api.products();
+                  _products = _loadProducts();
                 }),
               );
             }

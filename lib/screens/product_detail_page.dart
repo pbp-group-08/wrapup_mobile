@@ -10,6 +10,7 @@ import '../widgets/app_drawer.dart';
 import '../widgets/wrapup_chrome.dart';
 import '../widgets/wrapup_sheets.dart';
 import 'catalog_style.dart';
+import 'groupbuy_form_page.dart';
 import 'groupbuy_page.dart';
 import 'product_form_page.dart';
 
@@ -140,7 +141,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     final confirmed = await showConfirmSheet(
       context,
       title: 'Hapus Produk?',
-      message: 'Yakin ingin menghapus "${product.name}" dari katalog?',
+      message: '"${product.name}" dan semua kampanye patungannya akan dihapus dan tidak bisa dikembalikan.',
       confirmLabel: 'Hapus Produk',
       cancelLabel: 'Batal',
       danger: true,
@@ -217,19 +218,63 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
               context,
               username: activeUsername,
               onAfterLogin: () {
+                _hasChanges = true;
                 if (mounted) _fetchProductDetail();
               },
             ),
             drawer: const AppDrawer(),
             bottomNavigationBar: const CatalogNavBar(),
-            body: _buildBody(product, canManage, isSupplier),
+            body: _buildBody(
+              product,
+              canManage: canManage,
+              isSupplier: isSupplier,
+              isAdmin: isAdminSession(request),
+              isLoggedIn: request.loggedIn,
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildBody(Product? product, bool canManage, bool isSupplier) {
+  Widget _deleteButton(String label) => OutlinedButton(
+    style: OutlinedButton.styleFrom(
+      foregroundColor: CatalogColors.red,
+      side: const BorderSide(color: CatalogColors.red, width: 1.2),
+    ),
+    onPressed: _isDeleting ? null : _confirmAndDelete,
+    child: Text(_isDeleting ? 'Menghapus...' : label),
+  );
+
+  Future<void> _openCampaigns(Product product) => Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (_) => GroupbuyPage(
+        initialQuery: product.name,
+        initialProductId: product.id,
+      ),
+    ),
+  );
+
+  Future<void> _createCampaign(Product product) async {
+    final created = await Navigator.push<Object?>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => GroupbuyFormPage(initialProductId: product.id),
+      ),
+    );
+    if (created == null || !mounted) return;
+    showCatalogSnackBar(context, 'Kampanye berhasil dibuat.', isError: false);
+    _openCampaigns(product);
+  }
+
+  Widget _buildBody(
+    Product? product, {
+    required bool canManage,
+    required bool isSupplier,
+    required bool isAdmin,
+    required bool isLoggedIn,
+  }) {
     if (_isLoading && product == null) {
       return const Padding(
         padding: EdgeInsets.only(top: 24),
@@ -433,14 +478,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: CatalogColors.red,
-                      side: const BorderSide(color: CatalogColors.red, width: 1.2),
-                    ),
-                    onPressed: _isDeleting ? null : _confirmAndDelete,
-                    child: Text(_isDeleting ? 'Menghapus...' : 'Hapus'),
-                  ),
+                  child: _deleteButton('Hapus'),
                 ),
               ],
             ),
@@ -449,13 +487,27 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
             SizedBox(
               width: double.infinity,
               child: FilledButton(
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const GroupbuyPage()),
-                ),
+                onPressed: () => _openCampaigns(product),
                 child: const Text('Lihat Program Patungan'),
               ),
             ),
+            if (isLoggedIn && !isAdmin) ...[
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
+                  onPressed: () => _createCampaign(product),
+                  child: const Text('Buat Kampanye Baru'),
+                ),
+              ),
+            ],
+            if (isAdmin) ...[
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: _deleteButton('Hapus Produk (Admin)'),
+              ),
+            ],
           ],
           const Padding(
             padding: EdgeInsets.only(top: 18),

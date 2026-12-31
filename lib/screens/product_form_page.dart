@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../config.dart';
 import '../models/product.dart';
+import '../services/materials.dart';
 import '../widgets/app_drawer.dart';
 import '../widgets/wrapup_sheets.dart';
 import 'catalog_style.dart';
@@ -30,8 +31,8 @@ class _ProductFormPageState extends State<ProductFormPage> {
   late final TextEditingController _minOrderController;
   late final TextEditingController _descriptionController;
 
-  late MaterialOption _selectedMaterial;
-  late List<MaterialOption> _materialOptions;
+  MaterialOption? _selectedMaterial;
+  late final Future<List<MaterialOption>> _materials;
   bool _isLoading = false;
 
   @override
@@ -39,29 +40,19 @@ class _ProductFormPageState extends State<ProductFormPage> {
     super.initState();
     final p = widget.product;
 
-    _materialOptions = List<MaterialOption>.from(MaterialOption.defaults);
+    _materials = fetchMaterials(context.read<CookieRequest>());
     if (p != null) {
-      final existingIndex =
-          _materialOptions.indexWhere((m) => m.id == p.materialId);
-      if (existingIndex >= 0) {
-        _selectedMaterial = _materialOptions[existingIndex];
-      } else {
-        final custom = MaterialOption(
-          id: p.materialId,
-          name: p.materialName.isNotEmpty
-              ? p.materialName
-              : 'Material #${p.materialId}',
-        );
-        _materialOptions.insert(0, custom);
-        _selectedMaterial = custom;
-      }
-    } else {
-      _selectedMaterial = _materialOptions.first;
+      _selectedMaterial = MaterialOption(
+        id: p.materialId,
+        name: p.materialName.isNotEmpty
+            ? p.materialName
+            : 'Material #${p.materialId}',
+      );
     }
 
     _nameController = TextEditingController(text: p?.name ?? '');
     _priceController = TextEditingController(
-      text: p != null ? p.price.round().toString() : '',
+      text: p != null ? _priceText(p.price) : '',
     );
     _minOrderController = TextEditingController(
       text: p != null ? p.minOrder.toString() : '',
@@ -76,6 +67,35 @@ class _ProductFormPageState extends State<ProductFormPage> {
     _minOrderController.dispose();
     _descriptionController.dispose();
     super.dispose();
+  }
+
+  /// 1200.0 -> "1200", 1200.5 -> "1200.5". Harga desimal tidak dibulatkan.
+  static String _priceText(double price) =>
+      price == price.roundToDouble() ? price.round().toString() : '$price';
+
+  /// Web menulis desimal dengan titik; koma dari keyboard Indonesia juga diterima.
+  static double? _parsePrice(String text) =>
+      double.tryParse(text.trim().replaceAll(',', '.'));
+
+  Future<void> _pickMaterial(FormFieldState<MaterialOption> field) async {
+    FocusScope.of(context).unfocus();
+    final current = _selectedMaterial;
+    final options = await _materials;
+    if (!mounted) return;
+    final picked = await showPickerSheet<MaterialOption>(
+      context,
+      title: 'Pilih Material Kemasan',
+      options: [
+        // Material produk lama yang sudah tidak ada di daftar tetap bisa dipertahankan.
+        if (current != null && !options.any((m) => m.id == current.id)) current,
+        ...options,
+      ],
+      selected: options.where((m) => m.id == current?.id).firstOrNull ?? current,
+      labelOf: (m) => m.name,
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _selectedMaterial = picked);
+    field.didChange(picked);
   }
 
   String _extractErrorMessage(dynamic response) {
@@ -107,14 +127,14 @@ class _ProductFormPageState extends State<ProductFormPage> {
 
     final request = context.read<CookieRequest>();
     final name = _nameController.text.trim();
-    final price = double.tryParse(_priceController.text.trim()) ?? 0;
+    final price = _parsePrice(_priceController.text) ?? 0;
     final minOrder = int.tryParse(_minOrderController.text.trim()) ?? 1;
     final description = _descriptionController.text.trim();
 
     final payload = {
       'name': name,
-      'material_id': _selectedMaterial.id,
-      'material_name': _selectedMaterial.name,
+      'material_id': _selectedMaterial!.id,
+      'material_name': _selectedMaterial!.name,
       'price': price,
       'min_order': minOrder,
       'description': description,
@@ -213,23 +233,12 @@ class _ProductFormPageState extends State<ProductFormPage> {
                       const CatalogFieldLabel('Material Kemasan *'),
                       FormField<MaterialOption>(
                         initialValue: _selectedMaterial,
+                        validator: (_) =>
+                            _selectedMaterial == null ? 'Pilih material' : null,
                         builder: (field) => InkWell(
                           key: const ValueKey('material-field'),
                           borderRadius: BorderRadius.circular(999),
-                          onTap: () async {
-                            FocusScope.of(context).unfocus();
-                            final picked =
-                                await showPickerSheet<MaterialOption>(
-                              context,
-                              title: 'Pilih Material Kemasan',
-                              options: _materialOptions,
-                              selected: _selectedMaterial,
-                              labelOf: (m) => m.name,
-                            );
-                            if (picked == null || !mounted) return;
-                            setState(() => _selectedMaterial = picked);
-                            field.didChange(picked);
-                          },
+                          onTap: () => _pickMaterial(field),
                           child: InputDecorator(
                             decoration: catalogFieldDecoration(
                               hint: 'Pilih material',
@@ -239,7 +248,7 @@ class _ProductFormPageState extends State<ProductFormPage> {
                               ),
                             ).copyWith(errorText: field.errorText),
                             child: Text(
-                              _selectedMaterial.name,
+                              _selectedMaterial?.name ?? 'Pilih material',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: Theme.of(context).textTheme.bodyLarge,
@@ -251,7 +260,9 @@ class _ProductFormPageState extends State<ProductFormPage> {
                       const CatalogFieldLabel('Harga (Rp) *'),
                       TextFormField(
                         controller: _priceController,
-                        keyboardType: TextInputType.number,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
                         decoration: catalogFieldDecoration(
                           hint: 'Contoh: 1200',
                         ),
@@ -259,7 +270,7 @@ class _ProductFormPageState extends State<ProductFormPage> {
                           if (val == null || val.trim().isEmpty) {
                             return 'Harga wajib diisi';
                           }
-                          final p = double.tryParse(val.trim());
+                          final p = _parsePrice(val);
                           if (p == null || p <= 0) {
                             return 'Harga harus > 0';
                           }
@@ -286,7 +297,7 @@ class _ProductFormPageState extends State<ProductFormPage> {
                         },
                       ),
                       const SizedBox(height: 14),
-                      const CatalogFieldLabel('Deskripsi Produk *'),
+                      const CatalogFieldLabel('Deskripsi Produk'),
                       TextFormField(
                         controller: _descriptionController,
                         maxLines: 4,
@@ -294,12 +305,6 @@ class _ProductFormPageState extends State<ProductFormPage> {
                           hint: 'Jelaskan ukuran dan kegunaan...',
                           multiline: true,
                         ),
-                        validator: (val) {
-                          if (val == null || val.trim().isEmpty) {
-                            return 'Deskripsi wajib diisi';
-                          }
-                          return null;
-                        },
                       ),
                       const SizedBox(height: 20),
                       FilledButton(

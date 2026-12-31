@@ -32,7 +32,7 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(const WrapUpApp());
-    expect(find.text('About Wrap Up'), findsOneWidget);
+    expect(find.text('Patungan Kemasan Ramah Lingkungan'), findsOneWidget);
     for (final label in ['Mulai Sekarang', 'Login', 'Katalog Produk']) {
       expect(find.text(label), findsOneWidget, reason: label);
     }
@@ -40,10 +40,11 @@ void main() {
     await tester.tap(find.byKey(const Key('wrapup-menu-button')));
     await tester.pumpAndSettle();
     for (final title in [
-      'Patungan Beli',
+      'Patungan MOQ',
       'Katalog Produk',
       'Review & Rating',
       'Papan Kebutuhan',
+      'Supplier',
       'Masuk / Daftar',
     ]) {
       expect(

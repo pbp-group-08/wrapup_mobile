@@ -138,7 +138,8 @@ class _SupplierDetailPageState extends State<SupplierDetailPage> {
       context,
       title: 'Hapus Profil Supplier?',
       message:
-          'Profil "${supplier.businessName}" akan dihapus dari daftar supplier.',
+          'Profil "${supplier.businessName}" beserta semua produk dan kampanye '
+          'patungannya akan dihapus dan tidak bisa dikembalikan.',
       confirmLabel: 'Hapus Profil',
       cancelLabel: 'Batal',
     );
@@ -185,7 +186,7 @@ class _SupplierDetailPageState extends State<SupplierDetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    final request = context.read<CookieRequest>();
+    final request = context.watch<CookieRequest>();
     final activeUsername = request.loggedIn
         ? request.jsonData['username']?.toString()
         : null;

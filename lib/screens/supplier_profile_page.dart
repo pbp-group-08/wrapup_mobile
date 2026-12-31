@@ -213,7 +213,8 @@ class _SupplierProfilePageState extends State<SupplierProfilePage> {
       context,
       title: 'Hapus Profil Supplier?',
       message:
-          'Profil "${profile.businessName}" akan dihapus dari daftar supplier.',
+          'Profil "${profile.businessName}" beserta semua produk dan kampanye '
+          'patungannya akan dihapus dan tidak bisa dikembalikan.',
       confirmLabel: 'Hapus Profil',
       cancelLabel: 'Batal',
     );
@@ -366,7 +367,7 @@ class _SupplierProfilePageState extends State<SupplierProfilePage> {
                   enabled: !busy,
                   maxLines: 3,
                   decoration: supplierFieldDecoration(
-                    hint: 'Pemasok kardus dan kertas daur ulang.',
+                    hint: 'Supplier kardus dan kertas daur ulang.',
                     multiline: true,
                   ),
                   validator: (v) => _requiredValidator(v, 'Deskripsi Usaha'),
@@ -407,7 +408,10 @@ class _SupplierProfilePageState extends State<SupplierProfilePage> {
                   validator: (v) => _requiredValidator(v, 'Alamat Lengkap'),
                 ),
                 const SizedBox(height: 12),
-                Row(
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     const Text(
                       'Status verifikasi:',
@@ -418,7 +422,6 @@ class _SupplierProfilePageState extends State<SupplierProfilePage> {
                         color: SupplierColors.muted,
                       ),
                     ),
-                    const SizedBox(width: 8),
                     SupplierVerifiedBadge(
                       isVerified: profile?.isVerified ?? false,
                       label: (profile?.isVerified ?? false)

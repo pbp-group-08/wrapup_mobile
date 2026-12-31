@@ -1,8 +1,14 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 
 import '../config.dart';
+
+/// Berubah setiap login atau logout. `CookieRequest` tidak memberi tahu perubahan, jadi
+/// `WrapUpApp` memakai ini supaya semua halaman yang memakai `context.watch<CookieRequest>()`
+/// ikut diperbarui, termasuk halaman di bawah halaman login.
+final sessionChanges = ValueNotifier<int>(0);
 
 /// Pulihkan data akun saat aplikasi dibuka.
 ///

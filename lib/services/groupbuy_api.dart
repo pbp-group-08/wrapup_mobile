@@ -83,6 +83,15 @@ class GroupbuyApi {
     ];
   }
 
+  /// Kampanye atas produk milik supplier yang login; yang Terkunci paling atas.
+  Future<List<Campaign>> supplierCampaigns() async {
+    final response = await _get('/groupbuy/api/supplier/campaigns/');
+    return [
+      for (final item in response['results'] as List)
+        Campaign.fromJson(item as Map<String, dynamic>),
+    ];
+  }
+
   Future<Campaign> campaign(int id) async =>
       Campaign.fromJson(await _get('/groupbuy/api/campaigns/$id/'));
 

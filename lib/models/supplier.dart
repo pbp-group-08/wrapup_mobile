@@ -65,7 +65,16 @@ class Supplier {
     return '-';
   }
 
-  /// label status verifikasi pemasok.
+  /// Semua data wajib sudah diisi; sama dengan syarat tambah produk di server.
+  bool get isComplete => [
+        businessName,
+        description,
+        province,
+        city,
+        address,
+      ].every((value) => value.trim().isNotEmpty);
+
+  /// label status verifikasi supplier.
   String get verificationLabel =>
       isVerified ? 'Terverifikasi' : 'Belum Terverifikasi';
 }

@@ -212,6 +212,7 @@ PreferredSizeWidget suppliersAppBar(
   username: username,
   showName: showName,
   loaded: loaded && (showLoginButton || username != null),
+  onAfterLogin: onAfterLogin,
 );
 
 /// bilah navigasi bawah bersama wrapup dengan tab aktif pemasok.
